@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Bundle/CI probe port: when set (pack launch check uses 39812), the HTTP
     # entry binds this instead of backend_port. None = backend_port (dev default).
     mcp_port: int | None = Field(default=None, alias="MCP_PORT")
+    # Bind address for the HTTP entry. Loopback by default (fleet SEC-BIND-001);
+    # set AIWATCHER_HOST=0.0.0.0 only for a deliberate LAN/container exposure.
+    bind_host: str = Field(default="127.0.0.1", alias="AIWATCHER_HOST")
 
     # --- Database ---
     db_path: str = Field(default="data/aiwatcher.db", alias="DB_PATH")
