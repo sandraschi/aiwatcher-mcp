@@ -729,11 +729,11 @@ async def hf_watchlist(action: str = "get", authors: str = "") -> dict:
     action: get | set | add | remove
     authors: comma-separated HF usernames (required for set/add/remove)
 
-    Env HF_WATCHLIST loads on startup; runtime changes are in-memory until restart.
+    Changes are applied immediately and written to HF_WATCHLIST in .env.
     """
     from aiwatcher_mcp.huggingface_ingestion import (
         get_effective_hf_watchlist,
-        set_runtime_hf_watchlist,
+        persist_hf_watchlist,
     )
 
     cfg = get_settings()
@@ -755,20 +755,16 @@ async def hf_watchlist(action: str = "get", authors: str = "") -> dict:
     if act == "set":
         if not parts:
             return {"error": "authors required for set"}
-        set_runtime_hf_watchlist(parts)
+        await persist_hf_watchlist(parts)
     elif act == "add":
         if not parts:
             return {"error": "authors required for add"}
-        merged = list(current)
-        for part in parts:
-            if part not in merged:
-                merged.append(part)
-        set_runtime_hf_watchlist(merged)
+        await persist_hf_watchlist([*current, *parts])
     elif act == "remove":
         if not parts:
             return {"error": "authors required for remove"}
         remove_set = {p.lower() for p in parts}
-        set_runtime_hf_watchlist([a for a in current if a.lower() not in remove_set])
+        await persist_hf_watchlist([a for a in current if a.lower() not in remove_set])
     else:
         return {"error": f"unknown action: {action}"}
 

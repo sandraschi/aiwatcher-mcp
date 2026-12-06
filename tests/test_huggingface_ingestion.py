@@ -46,6 +46,38 @@ def test_runtime_hf_watchlist_override():
     assert get_effective_hf_watchlist() == ["Qwen", "bartowski"]
 
 
+@pytest.mark.asyncio
+async def test_persist_hf_watchlist_writes_env(tmp_path, monkeypatch):
+    """Watchlist edits must survive a restart (they were in-memory only until 2026-12-06)."""
+    import aiwatcher_mcp.config as cfg_mod
+    from aiwatcher_mcp.huggingface_ingestion import persist_hf_watchlist
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("OTHER=keep\n", encoding="utf-8")
+    monkeypatch.setattr(cfg_mod, "ENV_FILE", env_file)
+
+    result = await persist_hf_watchlist([" Qwen ", "unsloth", "Qwen", ""])
+
+    assert result == ["Qwen", "unsloth"]
+    body = env_file.read_text(encoding="utf-8")
+    assert "OTHER=keep" in body
+    assert "HF_WATCHLIST=" in body
+    assert "Qwen,unsloth" in body
+
+
+@pytest.mark.asyncio
+async def test_empty_watchlist_logs_warning(monkeypatch, caplog):
+    import aiwatcher_mcp.config as cfg_mod
+    import aiwatcher_mcp.huggingface_ingestion as hi
+
+    monkeypatch.setenv("HF_WATCHLIST", "")
+    cfg_mod._settings = None
+    with caplog.at_level("WARNING"):
+        results = await hi.poll_huggingface()
+    assert "watchlist" not in results
+    assert "HF_WATCHLIST is empty" in caplog.text
+
+
 def test_has_real_weights_requires_size_floor():
     from aiwatcher_mcp.huggingface_ingestion import _has_real_weights
 

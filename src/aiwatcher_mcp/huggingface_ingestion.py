@@ -39,6 +39,37 @@ def set_runtime_hf_watchlist(watchlist: list[str] | None) -> None:
     _RUNTIME_HF_WATCHLIST = watchlist
 
 
+async def persist_hf_watchlist(authors: list[str]) -> list[str]:
+    """Apply a watchlist now and write it to .env so it survives a restart.
+
+    Before 2026-12-06 tool/API edits were in-memory only; every service restart
+    silently emptied the watchlist and model-drop detection went dark.
+    """
+    import asyncio
+
+    import dotenv
+
+    from aiwatcher_mcp import config as _config
+
+    cleaned: list[str] = []
+    for author in authors:
+        name = author.strip()
+        if name and name not in cleaned:
+            cleaned.append(name)
+
+    env_path = _config.ENV_FILE
+
+    def _write() -> None:
+        if not env_path.exists():
+            env_path.touch()
+        dotenv.set_key(str(env_path), "HF_WATCHLIST", ",".join(cleaned))
+
+    await asyncio.to_thread(_write)
+    _config._settings = None
+    set_runtime_hf_watchlist(cleaned)
+    return get_effective_hf_watchlist()
+
+
 def _hf_headers() -> dict[str, str]:
     token = get_settings().hf_token.strip()
     if token:
@@ -285,6 +316,11 @@ async def poll_huggingface() -> dict[str, int]:
         watchlist = get_effective_hf_watchlist()
         if watchlist:
             results["watchlist"] = await _poll_author_watchlist(client, watchlist)
+        else:
+            log.warning(
+                "HF_WATCHLIST is empty - no upstream model-drop detection by author. "
+                "Set it in .env or via the hf_watchlist tool."
+            )
         if cfg.hf_discovery_enabled:
             results["discovery"] = await _poll_discovery(client)
         if cfg.hf_include_papers:

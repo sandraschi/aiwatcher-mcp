@@ -840,7 +840,7 @@ async def api_huggingface_watchlist(request: Request) -> JSONResponse:
     from aiwatcher_mcp.config import get_settings
     from aiwatcher_mcp.huggingface_ingestion import (
         get_effective_hf_watchlist,
-        set_runtime_hf_watchlist,
+        persist_hf_watchlist,
     )
 
     cfg = get_settings()
@@ -865,20 +865,16 @@ async def api_huggingface_watchlist(request: Request) -> JSONResponse:
     if action == "set":
         if not parts:
             return JSONResponse({"error": "authors required for set"}, status_code=400)
-        set_runtime_hf_watchlist(parts)
+        await persist_hf_watchlist(parts)
     elif action == "add":
         if not parts:
             return JSONResponse({"error": "authors required for add"}, status_code=400)
-        merged = list(current)
-        for part in parts:
-            if part not in merged:
-                merged.append(part)
-        set_runtime_hf_watchlist(merged)
+        await persist_hf_watchlist([*current, *parts])
     elif action == "remove":
         if not parts:
             return JSONResponse({"error": "authors required for remove"}, status_code=400)
         remove_set = {p.lower() for p in parts}
-        set_runtime_hf_watchlist([a for a in current if a.lower() not in remove_set])
+        await persist_hf_watchlist([a for a in current if a.lower() not in remove_set])
     else:
         return JSONResponse({"error": f"unknown action: {action}"}, status_code=400)
 

@@ -43,8 +43,8 @@ _SPAM_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"\bcrypto\s*(giveaway|airdrop)\b", re.IGNORECASE),
     re.compile(r"\bwork\s+from\s+home\s+\$", re.IGNORECASE),
     re.compile(r"\b(unsecured|guaranteed)\s+(loan|credit|approval)\b", re.IGNORECASE),
-    re.compile(r"\bViagra|Cialis|cialis\b", re.IGNORECASE),
-    re.compile(r"\bIRS|tax\s+refund\b", re.IGNORECASE),
+    re.compile(r"\b(?:Viagra|Cialis)\b", re.IGNORECASE),
+    re.compile(r"\b(?:IRS|tax\s+refund)\b", re.IGNORECASE),
     re.compile(r"\bact\s+now\b.*\bexpires?\b", re.IGNORECASE),
     re.compile(
         r"\byour\s+(account|payment|subscription)\s+(has been )?(suspended|on hold|blocked)\b",

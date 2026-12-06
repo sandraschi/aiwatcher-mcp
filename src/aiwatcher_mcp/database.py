@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS feeds (
     last_fetched         TEXT,
     consecutive_failures INTEGER NOT NULL DEFAULT 0,
     last_error           TEXT,
+    auto_disabled_at     TEXT,  -- set only by the failure threshold; NULL = user choice
     created_at           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -248,6 +249,10 @@ DEFAULT_FEEDS = [
 
 #: After this many consecutive failures a feed is auto-disabled.
 FEED_AUTO_DISABLE_THRESHOLD = 5
+# Auto-disabled feeds get one retry per window so a transient outage (DNS,
+# CA bundle, 502) cannot silence a source forever. 2026-08-03: ~20 feeds died
+# in one minute from a local Errno 2 and stayed off for four months.
+FEED_AUTO_RETRY_HOURS = 24
 
 
 @asynccontextmanager
@@ -272,6 +277,20 @@ async def init_db() -> None:
                 await db.execute("ALTER TABLE feeds ADD COLUMN last_error TEXT")
                 await db.commit()
                 log.info("Migrated feeds table: added consecutive_failures and last_error")
+            except aiosqlite.OperationalError:
+                pass
+
+            try:
+                await db.execute("ALTER TABLE feeds ADD COLUMN auto_disabled_at TEXT")
+                # Feeds the failure counter switched off before this column existed
+                # become eligible for the cooldown retry.
+                await db.execute(
+                    "UPDATE feeds SET auto_disabled_at=datetime('now') "
+                    "WHERE enabled=0 AND consecutive_failures>=?",
+                    (FEED_AUTO_DISABLE_THRESHOLD,),
+                )
+                await db.commit()
+                log.info("Migrated feeds table: added auto_disabled_at")
             except aiosqlite.OperationalError:
                 pass
 
@@ -416,7 +435,9 @@ async def record_feed_success(feed_id: int) -> None:
     async with get_db() as db:
         await db.execute(
             """UPDATE feeds
-               SET last_fetched=?, consecutive_failures=0, last_error=NULL
+               SET last_fetched=?, consecutive_failures=0, last_error=NULL,
+                   enabled=CASE WHEN auto_disabled_at IS NOT NULL THEN 1 ELSE enabled END,
+                   auto_disabled_at=NULL
                WHERE id=?""",
             (datetime.now(UTC).isoformat(), feed_id),
         )
@@ -446,7 +467,10 @@ async def record_feed_failure(feed_id: int, error: str) -> bool:
             failures = row[0] if row else 0
 
         if failures >= FEED_AUTO_DISABLE_THRESHOLD:
-            await db.execute("UPDATE feeds SET enabled=0 WHERE id=?", (feed_id,))
+            await db.execute(
+                "UPDATE feeds SET enabled=0, auto_disabled_at=? WHERE id=?",
+                (datetime.now(UTC).isoformat(), feed_id),
+            )
             await db.commit()
             log.warning("Feed id=%d auto-disabled after %d consecutive failures", feed_id, failures)
             return True

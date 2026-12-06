@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import feedparser
 import httpx
 
 from aiwatcher_mcp.database import (
+    FEED_AUTO_RETRY_HOURS,
     _find_similar_item,
     get_feeds,
     record_feed_failure,
@@ -24,6 +25,25 @@ from aiwatcher_mcp.scrubber import Scrubber
 log = logging.getLogger(__name__)
 
 _SCRUBBER = Scrubber()
+
+
+def feed_due_for_retry(feed: dict[str, Any], now: datetime | None = None) -> bool:
+    """True when a feed was auto-disabled by failures and its retry cooldown has passed.
+
+    Feeds the user disabled have auto_disabled_at NULL and are never retried.
+    """
+    stamp = feed.get("auto_disabled_at")
+    if feed.get("enabled") or not stamp:
+        return False
+    try:
+        disabled = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if disabled.tzinfo is None:
+        disabled = disabled.replace(tzinfo=UTC)
+    now = now or datetime.now(UTC)
+    return now - disabled >= timedelta(hours=FEED_AUTO_RETRY_HOURS)
+
 
 FEED_FALLBACK_PATHS = [
     "/feed/",
@@ -193,7 +213,14 @@ async def poll_all_feeds() -> dict[str, int]:
             count = await poll_feed(feed["id"], feed["url"], feed["name"])
             return feed["name"], count
 
-    rss_feeds = [f for f in feeds if f["enabled"] and f["feed_type"] in ("rss", "atom")]
+    rss_feeds = [
+        f
+        for f in feeds
+        if f["feed_type"] in ("rss", "atom") and (f["enabled"] or feed_due_for_retry(f))
+    ]
+    retrying = [f["name"] for f in rss_feeds if not f["enabled"]]
+    if retrying:
+        log.info("Retrying %d auto-disabled feeds: %s", len(retrying), ", ".join(retrying))
     if rss_feeds:
         outcomes = await asyncio.gather(*[_poll_one(f) for f in rss_feeds], return_exceptions=True)
         for outcome in outcomes:
