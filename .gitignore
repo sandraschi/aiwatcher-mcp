@@ -67,3 +67,9 @@ reports/
 # Coverage (regenerable via pytest --cov)
 .coverage
 coverage.xml
+
+# Fleet backup artifacts (BUG-097; see mcp-central-docs/standards/GIT_AND_GITHUB.md)
+*.bak
+*.bak.*
+*.bak-*
+*.bak-sync
