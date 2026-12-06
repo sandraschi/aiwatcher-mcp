@@ -47,7 +47,7 @@ when alive) or streamable HTTP at `:10946/mcp`.
 
 | Tool | Purpose |
 |------|---------|
-| `poll_huggingface` / `hf_watchlist` | HF author watchlist + discovery/papers/models |
+| `poll_huggingface` / `hf_watchlist` | HF author watchlist + discovery/papers/models. Watchlist edits persist to `HF_WATCHLIST` in `.env` |
 | `poll_hn` / `hn_watchlist` | HN front page + terms, GH star-velocity |
 | `hn_top` | Top HN stories, sortable (urgent/top/discussed/controversial). Fast DB read |
 | `hn_search` | Live Algolia story search, no ingest. Fast network read (~1s) |

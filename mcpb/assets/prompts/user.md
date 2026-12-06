@@ -760,7 +760,7 @@ A: Use `add_feed(name, url, feed_type)` for single feeds or `import_opml(opml_xm
 A: AIWatcher sends alerts to robofang (TTS), which can trigger desktop notifications. For mobile alerts, configure robofang with your preferred notification channel (webhook, email, etc.).
 
 **Q: What happens if a feed is broken?**
-A: The feed quality tracker tracks consecutive failures. Feeds with persistent failures may be auto-disabled. Check `get_feed_health()` for per-feed failure counts and error messages.
+A: The feed quality tracker tracks consecutive failures. Feeds with persistent failures are auto-disabled, then retried every 24h and re-enabled once they work again. Check `get_feed_health()` for per-feed failure counts and error messages.
 
 **Q: How do I search my ingested items?**
 A: Use `search_items(query)` with FTS5 syntax. Examples: `"transformer AND attention"`, `"AI OR ML"`, `"NOT survey"`, `"GPU*"`. Results are sorted by urgency score descending.

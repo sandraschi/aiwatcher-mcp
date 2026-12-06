@@ -3,6 +3,38 @@
 
 All notable changes to aiwatcher-mcp are documented here.
 
+## [Unreleased] - 2026-12-06 (feed recovery, HF ingestion fixes)
+
+### Fixed
+- **Auto-disabled feeds stayed off forever**: a transient local `Errno 2` on
+  2026-08-03 auto-disabled ~20 RSS feeds in one minute and nothing ever retried
+  them, so ingestion ran on HN + arXiv alone for four months. New
+  `feeds.auto_disabled_at` (set only by the failure threshold; migration backfills
+  existing failure-disabled feeds). `poll_all_feeds` retries those feeds once per
+  `FEED_AUTO_RETRY_HOURS` (24h); `record_feed_success` re-enables them. Feeds a
+  user disabled (`auto_disabled_at` NULL) are never touched.
+- **HF watchlist lost on restart**: `hf_watchlist` tool and
+  `/api/huggingface/watchlist` only changed an in-memory list. Both now call
+  `persist_hf_watchlist()`, which writes `HF_WATCHLIST` to `.env`.
+  `poll_huggingface` warns when the watchlist is empty.
+- **HF weight gate rejected every model**: `/api/models?full=true` returns
+  siblings without sizes and no cardData, so the author watchlist, discovery and
+  new-model polls never ingested anything. Requests now use `expand[]`
+  (siblings, cardData, safetensors, gguf, ...); safetensors/gguf parameter
+  metadata or a weight file of unknown size counts as real weights.
+- **HF list-valued `base_model`** crashed the watchlist batch
+  (`unhashable type: 'list'`); normalized by `_base_model()`.
+- **HF discovery** sorted by all-time likes and then kept only models under
+  `HF_DISCOVERY_MAX_AGE_DAYS`, so it never found candidates. Sorts by
+  `trendingScore` now.
+- **HF daily papers** read a flat `paper_id` that does not exist (the API nests
+  it under `paper`), so every paper shared one empty URL/guid and only one was
+  ever stored. Reads the nested object, flat keys kept as fallback.
+- **Scrubber regex precedence**: `\bViagra|Cialis|cialis\b` matched `cialis`
+  inside `specialist` and blocked a real arXiv paper every poll; same bug in the
+  IRS pattern. Both alternations are grouped now.
+
+
 ## [Unreleased] — 2026-10-07
 
 ### Fixed (assfix pass, SOTA audit 2026-10-07)

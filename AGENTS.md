@@ -143,3 +143,21 @@ This server owns persistent state (SQLite database with WAL mode). To prevent da
 **Reference implementation:** `src/aiwatcher_mcp/server.py`
 
 Install docs: follow mcp-central-docs/standards/AGENT_INSTALL_REFERENCE.md
+
+## Repo Hygiene
+
+- **Line endings: LF only**, in every file. `.gitattributes` normalizes the index,
+  but write LF on disk too; CRLF/LF mismatches trip the commit hooks.
+- **Single trunk**: work on `main`. No long-lived agent branches or leftover WIP
+  branches; merge or delete a branch in the same session that created it.
+
+## Ingestion Invariants (2026-12-06)
+
+- Only the failure threshold may set `feeds.auto_disabled_at`. Feeds with that
+  stamp are retried every `FEED_AUTO_RETRY_HOURS`; feeds with it NULL and
+  `enabled=0` were disabled by the user and must never be re-enabled by code.
+- HF watchlist changes go through `persist_hf_watchlist()` (writes `.env`), never
+  `set_runtime_hf_watchlist()` alone.
+- HF model list requests use `expand[]` (`_MODEL_EXPAND`), not `full=true`: the
+  latter omits file sizes and cardData and makes the weight gate reject everything.
+- Group regex alternations in scrubber patterns: `\b(?:a|b)\b`, never `\ba|b\b`.

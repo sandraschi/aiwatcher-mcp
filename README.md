@@ -50,6 +50,7 @@ Full page (`/hn` route — config strip, term watchlist, story cards):
 - **Feed Discovery**: LLM-elicited feed URLs are probed and verified before use; broken feeds auto-heal via fallback URL probing
 - **Cross-Feed Dedup**: Title + summary fuzzy match (`difflib`, 85%, 48h)
 - **Feed Quality Decay**: Flags low-signal feeds (30d avg urgency)
+- **Feed Auto-Retry**: Feeds auto-disabled after 5 consecutive failures are retried every 24h and re-enabled on success; feeds you disable yourself stay off
 - **Fleet Event Journal**: `ingest_fleet_event` for PRs, missions, fleet activity
 - **Tag Trends**: `get_tag_trends` / `GET /api/trends`
 - **Portfolio Watch**: Keyword list boosts urgency during distillation
