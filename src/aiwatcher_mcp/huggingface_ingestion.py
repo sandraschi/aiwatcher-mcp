@@ -121,9 +121,19 @@ def _has_real_weights(model: dict[str, Any], min_bytes: int) -> bool:
     return bool(model.get("description"))
 
 
-def _cluster_key(model: dict[str, Any]) -> str:
+def _base_model(model: dict[str, Any]) -> str | None:
+    """cardData.base_model is a string or a list (merges, multi-base quants)."""
     card = model.get("cardData") or {}
-    base = card.get("base_model") if isinstance(card, dict) else None
+    if not isinstance(card, dict):
+        return None
+    base = card.get("base_model")
+    if isinstance(base, list):
+        base = next((b for b in base if isinstance(b, str) and b), None)
+    return base if isinstance(base, str) and base else None
+
+
+def _cluster_key(model: dict[str, Any]) -> str:
+    base = _base_model(model)
     if base:
         return f"base:{base}"
     mid = _model_id(model)
@@ -142,11 +152,7 @@ def _cluster_models(models: list[dict[str, Any]]) -> dict[str, list[dict[str, An
 def _pick_primary(
     cluster: list[dict[str, Any]], min_bytes: int
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    base_ids = {
-        (m.get("cardData") or {}).get("base_model")
-        for m in cluster
-        if isinstance(m.get("cardData"), dict) and (m.get("cardData") or {}).get("base_model")
-    }
+    base_ids = {b for m in cluster if (b := _base_model(m))}
     for model in cluster:
         if _model_id(model) in base_ids:
             derivatives = [m for m in cluster if _model_id(m) != _model_id(model)]
@@ -204,8 +210,7 @@ def _build_cluster_summary(primary: dict[str, Any], derivatives: list[dict[str, 
             lines.append(f"- … and {len(derivatives) - 12} more quant variants")
         parts.append(f"Quant variants ({len(derivatives)}):\n" + "\n".join(lines))
 
-    card = primary.get("cardData") or {}
-    base = card.get("base_model") if isinstance(card, dict) else None
+    base = _base_model(primary)
     if base and _model_id(primary) != base:
         parts.append(f"Base model: {base}")
 
@@ -300,8 +305,7 @@ async def _ingest_model_clusters(
         author = model_id.split("/")[0] if "/" in model_id else ""
         if author:
             tags.append(f"hf-author:{author}")
-        card = primary.get("cardData") or {}
-        base = card.get("base_model") if isinstance(card, dict) else None
+        base = _base_model(primary)
         if base:
             tags.append(f"hf-base:{base}")
         tags.extend(extra_tags + ["hf-model", "hf-cluster"])
@@ -419,7 +423,8 @@ async def _poll_discovery(client: httpx.AsyncClient) -> int:
         resp = await client.get(
             f"{_HF_API_BASE}/models",
             params={
-                "sort": "likes",
+                # all-time likes never yields models under max_age_days old
+                "sort": "trendingScore",
                 "direction": "-1",
                 "expand[]": _MODEL_EXPAND,
                 "limit": cfg.hf_discovery_limit,
@@ -468,13 +473,16 @@ async def _poll_daily_papers(client: httpx.AsyncClient) -> int:
         resp.raise_for_status()
         papers = resp.json()
 
-        for paper in papers:
+        for entry in papers:
+            # daily_papers nests the paper: {"paper": {"id", "authors", ...}, "title", ...}.
+            # Reading a flat paper_id gave every paper the same empty URL/guid.
+            paper = {**entry, **(entry.get("paper") or {})}
             title = paper.get("title", "")
-            paper_id = paper.get("paper_id", "")
+            paper_id = paper.get("id") or paper.get("paper_id", "")
             abs_url = f"https://huggingface.co/papers/{paper_id}" if paper_id else ""
             summary = paper.get("summary", "") or ""
             published = paper.get("publishedAt") or paper.get("date")
-            tags_list = paper.get("categories") or paper.get("tags", [])
+            tags_list = list(paper.get("categories") or paper.get("tags") or [])
             authors = paper.get("authors", [])
             if authors:
                 summary = (

@@ -46,6 +46,54 @@ def test_runtime_hf_watchlist_override():
     assert get_effective_hf_watchlist() == ["Qwen", "bartowski"]
 
 
+def test_list_valued_base_model_clusters():
+    """cardData.base_model can be a list; it crashed the watchlist with 'unhashable type'."""
+    from aiwatcher_mcp.huggingface_ingestion import _cluster_key, _pick_primary
+
+    base = {"id": "Qwen/Qwen4-35B-A3B", "cardData": {}}
+    quant = {"id": "unsloth/Qwen4-35B-A3B-GGUF", "cardData": {"base_model": ["Qwen/Qwen4-35B-A3B"]}}
+    assert _cluster_key(quant) == "base:Qwen/Qwen4-35B-A3B"
+    primary, derivatives = _pick_primary([quant, base], 1_000_000)
+    assert primary["id"] == "Qwen/Qwen4-35B-A3B"
+    assert [d["id"] for d in derivatives] == ["unsloth/Qwen4-35B-A3B-GGUF"]
+
+
+@pytest.mark.asyncio
+async def test_daily_papers_nested_shape_gets_distinct_items():
+    """daily_papers nests id/authors under 'paper'; a flat read collapsed all papers to one."""
+    from aiwatcher_mcp.huggingface_ingestion import _poll_daily_papers
+
+    def _entry(pid: str, title: str) -> dict:
+        return {
+            "title": title,
+            "summary": "s",
+            "publishedAt": "2026-12-05T00:00:00Z",
+            "paper": {
+                "id": pid,
+                "title": title,
+                "summary": "s",
+                "authors": [{"name": "A. Author", "hidden": False}],
+            },
+        }
+
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.json.return_value = [_entry("2612.00001", "Paper one"), _entry("2612.00002", "Paper two")]
+    client = AsyncMock()
+    client.get = AsyncMock(return_value=resp)
+
+    assert await _poll_daily_papers(client) == 2
+
+    from aiwatcher_mcp.database import get_db
+
+    async with get_db() as db, db.execute("SELECT url FROM items ORDER BY url") as cur:
+        urls = [r[0] for r in await cur.fetchall()]
+    assert urls == [
+        "https://huggingface.co/papers/2612.00001",
+        "https://huggingface.co/papers/2612.00002",
+    ]
+
+
 def test_has_real_weights_list_api_shape():
     """Real /api/models list responses: siblings without sizes, no description."""
     from aiwatcher_mcp.huggingface_ingestion import _has_real_weights
