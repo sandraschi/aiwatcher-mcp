@@ -23,6 +23,21 @@ log = logging.getLogger(__name__)
 
 _HF_API_BASE = "https://huggingface.co/api"
 _WEIGHT_EXTENSIONS = (".safetensors", ".gguf")
+# `full=true` returns siblings without sizes and no cardData, so the weight gate
+# rejected every model and the author watchlist never ingested anything.
+# expand[] gives siblings + cardData + safetensors/gguf parameter metadata.
+_MODEL_EXPAND = [
+    "siblings",
+    "cardData",
+    "safetensors",
+    "gguf",
+    "createdAt",
+    "lastModified",
+    "likes",
+    "downloads",
+    "pipeline_tag",
+    "tags",
+]
 
 _FEED_CACHE: dict[str, int] = {}
 _RUNTIME_HF_WATCHLIST: list[str] | None = None
@@ -83,13 +98,21 @@ def _model_id(model: dict[str, Any]) -> str:
 
 def _has_real_weights(model: dict[str, Any], min_bytes: int) -> bool:
     """Gate alerts: require real weight files or a populated model card."""
+    for meta_key in ("safetensors", "gguf"):
+        meta = model.get(meta_key)
+        if isinstance(meta, dict) and int(meta.get("total") or 0) > 0:
+            return True
+
     siblings = model.get("siblings") or []
     for sibling in siblings:
         name = str(sibling.get("rfilename") or "")
         if not any(name.endswith(ext) for ext in _WEIGHT_EXTENSIONS):
             continue
-        size = int(sibling.get("size") or 0)
-        if size >= min_bytes:
+        size = sibling.get("size")
+        if size is None:
+            # The list API omits sizes; a named weight file is real enough.
+            return True
+        if int(size) >= min_bytes:
             return True
 
     card = model.get("cardData") or {}
@@ -354,7 +377,7 @@ async def _poll_author_watchlist(client: httpx.AsyncClient, authors: list[str]) 
                     "author": author,
                     "sort": "createdAt",
                     "direction": "-1",
-                    "full": "true",
+                    "expand[]": _MODEL_EXPAND,
                     "limit": cfg.hf_poll_max_per_author,
                 },
             )
@@ -398,7 +421,7 @@ async def _poll_discovery(client: httpx.AsyncClient) -> int:
             params={
                 "sort": "likes",
                 "direction": "-1",
-                "full": "true",
+                "expand[]": _MODEL_EXPAND,
                 "limit": cfg.hf_discovery_limit,
             },
         )
@@ -492,7 +515,12 @@ async def _poll_new_models(client: httpx.AsyncClient) -> int:
     try:
         resp = await client.get(
             f"{_HF_API_BASE}/models",
-            params={"sort": "createdAt", "direction": "-1", "full": "true", "limit": 30},
+            params={
+                "sort": "createdAt",
+                "direction": "-1",
+                "expand[]": _MODEL_EXPAND,
+                "limit": 30,
+            },
         )
         resp.raise_for_status()
         models = resp.json()
@@ -521,7 +549,12 @@ async def _poll_modified_models(client: httpx.AsyncClient) -> int:
     try:
         resp = await client.get(
             f"{_HF_API_BASE}/models",
-            params={"sort": "lastModified", "direction": "-1", "full": "true", "limit": 20},
+            params={
+                "sort": "lastModified",
+                "direction": "-1",
+                "expand[]": _MODEL_EXPAND,
+                "limit": 20,
+            },
         )
         resp.raise_for_status()
         models = resp.json()

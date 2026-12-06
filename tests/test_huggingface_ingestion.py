@@ -46,6 +46,20 @@ def test_runtime_hf_watchlist_override():
     assert get_effective_hf_watchlist() == ["Qwen", "bartowski"]
 
 
+def test_has_real_weights_list_api_shape():
+    """Real /api/models list responses: siblings without sizes, no description."""
+    from aiwatcher_mcp.huggingface_ingestion import _has_real_weights
+
+    unsized = {"siblings": [{"rfilename": ".gitattributes"}, {"rfilename": "model.safetensors"}]}
+    assert _has_real_weights(unsized, 1_000_000)
+
+    meta_only = {"siblings": [{"rfilename": "README.md"}], "safetensors": {"total": 35_000_000_000}}
+    assert _has_real_weights(meta_only, 1_000_000)
+
+    placeholder = {"siblings": [{"rfilename": ".gitattributes"}, {"rfilename": "README.md"}]}
+    assert not _has_real_weights(placeholder, 1_000_000)
+
+
 @pytest.mark.asyncio
 async def test_persist_hf_watchlist_writes_env(tmp_path, monkeypatch):
     """Watchlist edits must survive a restart (they were in-memory only until 2026-12-06)."""
