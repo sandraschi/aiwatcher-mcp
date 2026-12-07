@@ -80,7 +80,7 @@ Base: **`http://localhost:10946`** (`BACKEND_PORT`).
 | POST | `/api/env` | Merge keys into `.env`. Same remote rule as GET. |
 | GET | `/api/trends?days=7` | Tag trend list. |
 | GET | `/api/feeds/health` | Feeds + `quality_flag`, `low_signal_feeds` count. |
-| GET | `/api/pipeline/liveness` | arXiv feed staleness + upstream arxiv/vla probes. |
+| GET | `/api/pipeline/liveness` | arXiv feed staleness + upstream arxiv/vla probes + source silence (`SOURCE_SILENT`, `SOURCE_NEVER_PRODUCED`, warnings). |
 | GET | `/api/help`, `/api/help/{topic}` | Markdown help (`fleet_pipeline`, `api_keys`, …). |
 | POST | `/api/fleet/ingest` | Producer API — arxiv-codehunt, vla-mcp, **Fritz** (Pulse, Day Prep, devices watch). |
 | POST | `/api/digest/send` | Force digest; response includes `intel_hub` publish result when hub is up. |

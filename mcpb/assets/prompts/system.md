@@ -717,6 +717,9 @@ All settings via `Settings` class in `src/aiwatcher_mcp/config.py`, loaded from 
 |---|---|---|
 | `ROBOFANG_BACKEND_URL` | `http://localhost:10871` | Robofang bridge URL for TTS alerts |
 | `ROBOFANG_ENABLED` | `true` | Enable robofang alert output |
+| `ALERT_MAX_AGE_HOURS` | `48` | Only items fetched this recently can trigger the daily alert |
+| `HF_DROP_ALERTS_ENABLED` | `true` | Push new lab base models from the HF watchlist immediately |
+| `SILENCE_ALERTS_ENABLED` | `true` | Flag and push sources that stopped producing items |
 | `SPEECHOPS_BACKEND_URL` | `http://localhost:10895` | Speechops backend URL |
 | `SPEECHOPS_HTTP_URL` | `http://localhost:10895` | Speechops HTTP fallback URL |
 | `CALIBRE_ENABLED` | `false` | Enable Calibre digest archiving |

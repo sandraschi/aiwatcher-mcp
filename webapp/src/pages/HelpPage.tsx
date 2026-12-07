@@ -40,7 +40,13 @@ const SECTIONS = [
 → Windows SAPI5         (fallback if speechops unreachable)
 
 The scheduler runs this at 04:55 UTC daily (05:55 Vienna CET / 06:55 CEST).
+Only items fetched in the last ALERT_MAX_AGE_HOURS (default 48) qualify.
 You can also trigger it manually via "Check Alerts" on the Dashboard.
+
+Two more robofang events bypass that daily run:
+  HF_MODEL_DROP  - new base model from a lab on HF_WATCHLIST (not HF_QUANTER_AUTHORS),
+                   pushed at once with params, license and a VRAM fit estimate
+  SOURCE_SILENT  - sources that stopped producing, bundled into one message every 6h
 
 What counts as critical (urgency ≥ 8.5):
   • M&A involving tools you use (Cursor/Windsurf/Anthropic/xAI)
@@ -124,6 +130,11 @@ Interest bundles (interests.json):
   VLA & Spatial AI    — Wall-OSS, X-VLA, Fleet Events
   Robotics            — embodied, VLA keywords
 
+Source silence (also in /api/pipeline/liveness):
+  SOURCE_NEVER_PRODUCED  feed has never stored an item
+  SOURCE_SILENT          quiet far longer than its own 28-day baseline
+  Exempt feeds with SILENCE_IGNORE_FEEDS.
+
 Upstream probes (GET /api/pipeline/liveness):
   ARXIV_MCP_URL=http://localhost:10770  (NOT 10719)
   VLA_MCP_URL=http://localhost:11024
@@ -132,7 +143,7 @@ Upstream probes (GET /api/pipeline/liveness):
 MCP: aiwatcher_help(topic="fleet_pipeline")
 REST: GET /api/help/fleet_pipeline
 
-Dashboard Pipeline Health card polls every 15s.
+Pipeline Health card on /status polls every 15s.
 meta-mcp + fleet-agent aggregate all three pipeline endpoints.`,
   },
   {

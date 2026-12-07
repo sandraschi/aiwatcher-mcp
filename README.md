@@ -174,18 +174,23 @@ copy .env.example .env
 |---|---|---|
 | ANTHROPIC_API_KEY | - | Optional cloud scoring (gated by CLOUD_PROVIDERS_ALLOWED) |
 | LLM_PROVIDER | ollama | ollama, lmstudio, anthropic, or deepseek (cloud gated by CLOUD_PROVIDERS_ALLOWED) |
-| LLM_BASE_URL | http://127.0.0.1:11434/v1 | Ollama OpenAI-compat; native /api/chat + 	hink:false used for ollama (thinking models) |
+| LLM_BASE_URL | http://127.0.0.1:11434/v1 | Ollama OpenAI-compat; native /api/chat + think:false used for ollama (thinking models) |
 | DISTILLATION_MODEL | deepseek-v4-flash | Pro-pass scorer (code default; live runs may override via .env) |
 | DISTILLATION_FLASH_MODEL | gemma-3-1b-it | Flash-pass scorer, used only when DISTILLATION_FLASH_ENABLED=true (default false) |
 | DISTILLATION_INTERVAL_HOURS | 6 | Hours between distill jobs |
 | ALERT_THRESHOLD | 8.5 | Urgency score threshold for TTS wake-up |
 | ALERT_HOUR_UTC | 4 | Time (UTC) to trigger the morning alert |
-| ROBOFANG_ENABLED | true | Push breaking alerts to obofang |
-| EMAIL_ENABLED | false | Send digest to recipients via mail-mcp |
+| ALERT_MAX_AGE_HOURS | 48 | Only items fetched this recently can trigger the morning alert |
+| HF_DROP_ALERTS_ENABLED | true | Push new lab base models to robofang immediately (params, license, VRAM fit) |
+| HF_QUANTER_AUTHORS | unsloth,bartowski,... | Watchlist authors that re-quantize; never fast-pathed |
+| SILENCE_ALERTS_ENABLED | true | Flag sources that stopped producing; `/status` + bundled robofang push |
+| SILENCE_IGNORE_FEEDS | (empty) | Feed names exempt from silence alerts |
+| ROBOFANG_ENABLED | true | Push breaking alerts to robofang |
+| EMAIL_ENABLED | false | Send digest to recipients via email-mcp |
 | EMAIL_RECIPIENTS | sandraschipal@hotmail.com,stephanschipal@hotmail.com | Comma-separated digest recipients (configurable) |
 | EMAIL_MCP_URL | http://127.0.0.1:10813 | email-mcp backend REST (/api/send, Basic auth EMAIL_MCP_USER/EMAIL_MCP_PASSWORD) |
 | DISCORD_MCP_URL / DISCORD_DIGEST_CHANNEL_ID | - | Opt-in: post digest summary to a Discord channel via discord-mcp REST |
-| INTEL_REPORTS_HUB_URL / _USER / _PASS | http://127.0.0.1:11027 / leet / intel | Publish digest to Intel Reports Hub (Basic auth) |
+| INTEL_REPORTS_HUB_URL / _USER / _PASS | http://127.0.0.1:11027 / fleet / intel | Publish digest to Intel Reports Hub (Basic auth) |
 | CALIBRE_ENABLED | false | Archive digests to calibre-mcp |
 | GMAIL_ENABLED | false | Parse newsletters from Gmail |
 | ARXIV_ENABLED | false | Ingest latest papers (ARXIV_MCP_URL default **10770**) |

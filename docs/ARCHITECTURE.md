@@ -85,7 +85,8 @@ Per-feed 30-day average urgency → `quality_flag`: `healthy`, `low_signal`, or 
 - **`logging_utils.UIHandler`** — ring buffer for `/api/logs`.
 
 ### Fleet integration
-- **robofang** — HTTP POST critical items.
+- **robofang** - HTTP POST critical items (`BREAKING_AI_NEWS`), HF lab drops (`HF_MODEL_DROP`) and silent sources (`SOURCE_SILENT`).
+- **silence detector** (`silence.py`) - judges each feed by item output; feeds `/api/pipeline/liveness` and the `silence_check` job.
 - **speechops** — TTS wake-up.
 - **fleet-agent** — `FLEET_SERVERS.aiwatcher`, Office Day Prep intel section.
 - **mcp-federation-hub** — `federation-config.json` catalog entry.

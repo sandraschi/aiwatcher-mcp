@@ -67,8 +67,11 @@ Checks:
 - Wrong `ARXIV_MCP_URL` port (10719 trap)
 - Upstream `arxiv-mcp` `/api/pipeline/liveness`
 - Upstream `vla-mcp` `/api/pipeline/liveness` (when enabled)
+- Source silence (`silence.py`): every active feed judged by its item output against
+  its own 28-day baseline; `SOURCE_NEVER_PRODUCED` / `SOURCE_SILENT` warnings. The
+  `silence_check` job pushes newly silent sources to robofang as one bundled message.
 
-Dashboard **Pipeline Health** card polls every 15s.
+The **Pipeline Health** card on `/status` polls every 15s.
 
 ## Supervisor tools
 

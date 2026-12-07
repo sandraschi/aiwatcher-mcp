@@ -73,6 +73,14 @@ service (`just service-restart`) and verify with `GET http://127.0.0.1:10946/api
   (`POST /api/v1/tts`, provider `windows`). The old :10895/:10918 values were phantom
   endpoints (nothing ever served them) — aiwatcher silently fell back to SAPI5 every time.
 - **Fallback chain** (in `alerting.py`): robofang → speechops → Windows SAPI5, every rung logged.
+- **Robofang contract (2026-12-07)**: robofang's `FleetEvent` is strict (no null strings,
+  urgency 0..10, `tags: list[str]`); all payloads go through `build_robofang_payload()`.
+  Before that every alert returned 422 because inbox/fleet items have `url=None`.
+  Robofang only notifies at urgency >= `ROBOFANG_EVENT_ALERT_THRESHOLD` (8.0, robofang side).
+  Event types aiwatcher sends: `BREAKING_AI_NEWS` (daily alert job), `HF_MODEL_DROP`
+  (fast path, urgency 9), `SOURCE_SILENT` (silence detector, urgency 8, bundled).
+- **Health counters**: `/health` `alert_channels.robofang_ok/_fail` count deliveries since
+  daemon start; a rising `_fail` with flat `_ok` means the channel is dead again.
 
 ## LLM Lane
 
