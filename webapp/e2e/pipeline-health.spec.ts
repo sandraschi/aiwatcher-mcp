@@ -1,16 +1,23 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { attachConsoleGuard, waitForAppReady } from './fixtures';
 
+// The pipeline card lives on /status since 23c021a (moved off the Dashboard).
+// It renders one of four branches; data-state says which. "loading" is transient,
+// "offline" means the liveness endpoint is unreachable (a real failure here).
+async function expectSettledPipelineCard(page: Page) {
+  await page.goto('/status');
+  await waitForAppReady(page);
+  const card = page.getByTestId('pipeline-health-card');
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card).toHaveAttribute('data-state', /^(ok|degraded)$/, { timeout: 20_000 });
+}
+
 test.describe('Pipeline health card', () => {
-  test('dashboard shows open-weight pipeline status', async ({ page }) => {
+  test('status page shows open-weight pipeline status', async ({ page }) => {
     const consoleErrors: string[] = [];
     attachConsoleGuard(page, consoleErrors);
 
-    await page.goto('/');
-    await waitForAppReady(page);
-
-    const card = page.getByText(/open-weight pipeline/i).first();
-    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expectSettledPipelineCard(page);
 
     const healthy = page.getByText(/open-weight pipeline ok/i);
     const degraded = page.getByText(/pipeline degraded/i);
@@ -29,7 +36,7 @@ test.describe('Pipeline health card', () => {
     expect(data.checked_at).toBeTruthy();
   });
 
-  test('poll feeds completes and pipeline card stays visible', async ({ page }) => {
+  test('poll feeds completes and pipeline card still reports', async ({ page }) => {
     await page.goto('/');
     await waitForAppReady(page);
 
@@ -39,6 +46,7 @@ test.describe('Pipeline health card', () => {
     await expect(page.getByText(/poll complete|new items ingested/i)).toBeVisible({
       timeout: 90_000,
     });
-    await expect(page.getByText(/open-weight pipeline/i).first()).toBeVisible();
+
+    await expectSettledPipelineCard(page);
   });
 });

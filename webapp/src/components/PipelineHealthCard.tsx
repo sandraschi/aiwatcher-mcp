@@ -71,6 +71,8 @@ export function PipelineHealthCard() {
   if (isLoading && !data) {
     return (
       <div
+        data-testid="pipeline-health-card"
+        data-state="loading"
         className="rounded-xl border px-4 py-3 flex items-center gap-2 text-sm"
         style={{
           borderColor: "var(--border)",
@@ -87,6 +89,8 @@ export function PipelineHealthCard() {
   if (isError) {
     return (
       <div
+        data-testid="pipeline-health-card"
+        data-state="offline"
         className="rounded-xl border px-4 py-3"
         style={{
           background: "rgba(239,68,68,0.08)",
@@ -107,6 +111,8 @@ export function PipelineHealthCard() {
   if (healthy && !hasIssues) {
     return (
       <div
+        data-testid="pipeline-health-card"
+        data-state="ok"
         className="rounded-xl border px-4 py-2.5 flex items-center justify-between gap-3"
         style={{
           background: "rgba(34,197,94,0.06)",
@@ -132,6 +138,8 @@ export function PipelineHealthCard() {
 
   return (
     <motion.div
+      data-testid="pipeline-health-card"
+      data-state="degraded"
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       className="rounded-xl border overflow-hidden"
