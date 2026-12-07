@@ -161,3 +161,13 @@ Install docs: follow mcp-central-docs/standards/AGENT_INSTALL_REFERENCE.md
 - HF model list requests use `expand[]` (`_MODEL_EXPAND`), not `full=true`: the
   latter omits file sizes and cardData and makes the weight gate reject everything.
 - Group regex alternations in scrubber patterns: `\b(?:a|b)\b`, never `\ba|b\b`.
+
+## Webapp E2E (2026-12-07)
+
+- `webapp/e2e-start-all.ps1` force-kills whatever listens on 10946/10947, including the live NSSM service. On Goliath run `Stop-Service aiwatcher-mcp` first and `Start-Service aiwatcher-mcp` after, or let CI run it.
+- Select UI in specs by `data-testid`, not visible text: text changes with state.
+  The pipeline card lives on `/status` (not the Dashboard) and exposes
+  `data-testid="pipeline-health-card"` plus `data-state`
+  (`loading|offline|ok|degraded`); wait for `ok|degraded`.
+- Fleet-standard controls (e.g. `chat-export`) must always be rendered; disable
+  them when unusable instead of hiding them.

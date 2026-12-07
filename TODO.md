@@ -9,7 +9,7 @@
 
 - v0.2.0 features F1–F5, Fritz/federation, seed-feeds, digest cache, DB pool, security, tests
 - P4: feed decay, fuzzy summary dedup, fleet events, trends, portfolio watch, digest tones, `/metrics`
-- Playwright e2e: `webapp/e2e/`, `just e2e` (18 specs, ports 10946/10947)
+- Playwright e2e: `webapp/e2e/`, `just e2e` (28 tests in 5 specs, ports 10946/10947)
 - Docs: PRD, API, ARCHITECTURE, CHANGELOG, README, ASSESSMENT
 
 ---

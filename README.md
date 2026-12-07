@@ -212,6 +212,7 @@ copy .env.example .env
 ```powershell
 just test          # pytest (unit/integration)
 just install       # deps + pre-commit hooks (run once per clone)
+# NOTE: just e2e kills listeners on 10946/10947 (incl. the live service)
 just e2e           # Playwright — starts backend :10946 + Vite :10947, runs webapp/e2e
 ```
 

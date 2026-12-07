@@ -25,6 +25,8 @@ just gates-green   # ruff check + ruff format --check + pyright src/ + pytest -q
 
 Webapp: `npm run check` (tsc --noEmit), `npm run biome:ci` from `webapp/`.
 E2E: `just e2e` (Playwright, backend :10946 + Vite :10947).
+
+> `webapp/e2e-start-all.ps1` force-kills whatever listens on 10946/10947, including the live NSSM service. On Goliath run `Stop-Service aiwatcher-mcp` first and `Start-Service aiwatcher-mcp` after, or let CI run it.
 Full MCPB: `just mcpb-pack` (`just pack` is an alias) — wipe + fresh-copy
 `src/` → `mcpb/src/`, import/AST/pollution checks, 3-4-100 prompt report,
 pack + unpack launch check. Never hand-edit `mcpb/src/`.

@@ -33,6 +33,14 @@ All notable changes to aiwatcher-mcp are documented here.
 - **Scrubber regex precedence**: `\bViagra|Cialis|cialis\b` matched `cialis`
   inside `specialist` and blocked a real arXiv paper every poll; same bug in the
   IRS pattern. Both alternations are grouped now.
+- **Webapp e2e drift (CI red since at least 2026-12-05)**: `pipeline-health.spec`
+  looked for the pipeline card on the Dashboard, but it moved to `/status` in
+  23c021a. Tests now open `/status` and wait on
+  `data-testid="pipeline-health-card"` with `data-state` `ok|degraded`; the card
+  sets `data-state` on all four branches (`loading`, `offline`, `ok`,
+  `degraded`). The fleet-standard audit expected `chat-export` on an empty chat,
+  but the button only rendered once messages existed; it is now always rendered
+  and disabled (tooltip "Nothing to export yet") while the chat is empty.
 
 
 ## [Unreleased] — 2026-10-07
