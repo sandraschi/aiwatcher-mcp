@@ -241,3 +241,103 @@ async def test_poll_disabled_returns_empty(monkeypatch):
     from aiwatcher_mcp.huggingface_ingestion import poll_huggingface
 
     assert await poll_huggingface() == {}
+
+
+def test_estimate_vram_fit_for_24gb():
+    from aiwatcher_mcp.huggingface_ingestion import estimate_vram_fit
+
+    text = estimate_vram_fit(35_000_000_000, 24.0)
+    assert text.startswith("35.0B params on 24 GB")
+    assert "Q4 ~22.5 GB fits" in text
+    assert "Q8 ~38.7 GB too big" in text
+    assert estimate_vram_fit(0, 24.0) == "parameter count unknown"
+
+
+def test_fast_path_rule():
+    from datetime import UTC, datetime, timedelta
+
+    from aiwatcher_mcp.huggingface_ingestion import _is_fast_path_drop
+
+    now = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    fresh = (now - timedelta(hours=3)).isoformat()
+    old = (now - timedelta(days=3)).isoformat()
+    quanters = {"unsloth", "bartowski"}
+
+    lab_base = {"id": "Qwen/Qwen4-35B-A3B", "createdAt": fresh, "cardData": {}}
+    same_author_variant = {
+        "id": "Qwen/Qwen4-35B-A3B-FP8",
+        "createdAt": fresh,
+        "cardData": {"base_model": "Qwen/Qwen4-35B-A3B"},
+    }
+    other_base = {
+        "id": "someone/Qwen4-finetune",
+        "createdAt": fresh,
+        "cardData": {"base_model": ["Qwen/Qwen4-35B-A3B"]},
+    }
+    quant = {"id": "unsloth/Qwen4-35B-A3B-GGUF", "createdAt": fresh, "cardData": {}}
+
+    assert _is_fast_path_drop(lab_base, quanters, now, 24)
+    assert _is_fast_path_drop(same_author_variant, quanters, now, 24)
+    assert not _is_fast_path_drop(other_base, quanters, now, 24)
+    assert not _is_fast_path_drop(quant, quanters, now, 24)
+    assert not _is_fast_path_drop({**lab_base, "createdAt": old}, quanters, now, 24)
+    assert not _is_fast_path_drop({**lab_base, "createdAt": None}, quanters, now, 24)
+
+
+@pytest.mark.asyncio
+async def test_new_lab_drop_pushes_once_and_marks_sent(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    import aiwatcher_mcp.config as cfg_mod
+    import aiwatcher_mcp.huggingface_ingestion as hi
+    from aiwatcher_mcp.database import get_db
+
+    monkeypatch.setenv("HF_QUANTER_AUTHORS", "unsloth")
+    cfg_mod._settings = None
+
+    fresh = (datetime.now(tz=UTC) - timedelta(hours=1)).isoformat()
+    model = {
+        "id": "Qwen/Qwen9-7B",
+        "createdAt": fresh,
+        "cardData": {"license": "apache-2.0"},
+        "safetensors": {"total": 7_600_000_000},
+        "siblings": [{"rfilename": "model.safetensors"}],
+        "pipeline_tag": "text-generation",
+    }
+    quant = {
+        "id": "unsloth/Qwen9-7B-GGUF",
+        "createdAt": fresh,
+        "cardData": {"base_model": "Qwen/Qwen9-7B"},
+        "siblings": [{"rfilename": "q4.gguf"}],
+    }
+    fire = AsyncMock(return_value=True)
+    feed_id = await hi._get_or_create_hf_feed("HuggingFace Author Watchlist", "watchlist")
+
+    with patch("aiwatcher_mcp.alerting.fire_robofang_alert", fire):
+        assert await hi._ingest_model_clusters(feed_id, [model, quant], "watchlist", []) == 1
+        assert await hi._ingest_model_clusters(feed_id, [model, quant], "watchlist", []) == 0
+
+    assert fire.await_count == 1
+    alert = fire.await_args.args[0]
+    assert fire.await_args.kwargs["event"] == "HF_MODEL_DROP"
+    assert alert["title"] == "New model: Qwen/Qwen9-7B"
+    assert "7.6B params" in alert["summary"] and "Q4 ~6.1 GB fits" in alert["summary"]
+    assert "apache-2.0" in alert["summary"]
+
+    async with get_db() as db, db.execute("SELECT sent_robofang FROM items") as cur:
+        assert [r[0] for r in await cur.fetchall()] == [1]
+
+
+@pytest.mark.asyncio
+async def test_discovery_never_fast_paths():
+    from datetime import UTC, datetime, timedelta
+
+    import aiwatcher_mcp.huggingface_ingestion as hi
+
+    fresh = (datetime.now(tz=UTC) - timedelta(hours=1)).isoformat()
+    model = {"id": "Lab/Model-1B", "createdAt": fresh, "safetensors": {"total": 10**9}}
+    fire = AsyncMock(return_value=True)
+    feed_id = await hi._get_or_create_hf_feed("HuggingFace Discovery", "discovery")
+    with patch("aiwatcher_mcp.alerting.fire_robofang_alert", fire):
+        assert await hi._ingest_model_clusters(feed_id, [model], "discovery", []) == 1
+    fire.assert_not_awaited()

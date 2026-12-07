@@ -162,6 +162,14 @@ Install docs: follow mcp-central-docs/standards/AGENT_INSTALL_REFERENCE.md
   latter omits file sizes and cardData and makes the weight gate reject everything.
 - Group regex alternations in scrubber patterns: `\b(?:a|b)\b`, never `\ba|b\b`.
 
+- Robofang events go through `build_robofang_payload()`: robofang's `FleetEvent`
+  rejects null strings and urgency outside 0..10 (every alert 422'd until 2026-12-07).
+- The silence detector judges feeds by *output* (items), not by poll success. Keep
+  any new ingestion source writing items through `upsert_item` so it stays covered;
+  pushes are bundled into one robofang message per run.
+- HF fast path fires only for `guid_prefix == "watchlist"` and non-quanter authors
+  (`HF_QUANTER_AUTHORS`); keep quant/re-upload accounts in that list.
+
 ## Webapp E2E (2026-12-07)
 
 - `webapp/e2e-start-all.ps1` force-kills whatever listens on 10946/10947, including the live NSSM service. On Goliath run `Stop-Service aiwatcher-mcp` first and `Start-Service aiwatcher-mcp` after, or let CI run it.

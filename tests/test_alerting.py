@@ -164,3 +164,49 @@ async def test_process_alerts_no_duplicate_alerts():
         alerted = await process_alerts()
 
     assert alerted == []
+
+
+def test_robofang_payload_matches_fleetevent_contract():
+    """robofang FleetEvent rejects null strings, urgency outside 0..10, non-str tags.
+
+    Inbox/fleet items have url=None; every alert failed with 422 until 2026-12-07.
+    """
+    from aiwatcher_mcp.alerting import build_robofang_payload
+
+    payload = build_robofang_payload(
+        {
+            "title": "Inbox note",
+            "url": None,
+            "summary": None,
+            "distilled_summary": None,
+            "urgency_score": 12.0,
+            "tags": json.dumps(["a", 3, None, {"x": 1}]),
+        }
+    )
+    assert payload["url"] == ""
+    assert payload["summary"] == ""
+    assert payload["urgency"] == 10.0
+    assert payload["tags"] == ["a", "3"]
+    assert payload["event"] == "BREAKING_AI_NEWS"
+
+    assert build_robofang_payload({"title": "t", "urgency_score": None})["urgency"] == 0.0
+    assert build_robofang_payload({"title": "t", "tags": "not json"})["tags"] == []
+    assert build_robofang_payload({"title": "t"}, event="HF_MODEL_DROP")["event"] == (
+        "HF_MODEL_DROP"
+    )
+
+
+@pytest.mark.asyncio
+async def test_alert_candidates_skip_stale_items():
+    """Fixing delivery must not page old unsent items (test notes, months-old news)."""
+    from aiwatcher_mcp.database import get_alert_candidates, get_db
+
+    await _insert_critical_item()
+    async with get_db() as db:
+        await db.execute(
+            "UPDATE items SET fetched_at=datetime('now', '-5 days') WHERE guid='alert-guid-001'"
+        )
+        await db.commit()
+
+    assert await get_alert_candidates(8.5) != []
+    assert await get_alert_candidates(8.5, max_age_hours=48) == []

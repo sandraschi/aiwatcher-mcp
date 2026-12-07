@@ -3,7 +3,32 @@
 
 All notable changes to aiwatcher-mcp are documented here.
 
-## [Unreleased] - 2026-12-06 (feed recovery, HF ingestion fixes)
+## [Unreleased] - 2026-12-07 (silence detector, HF drop fast path, robofang fix)
+
+### Added
+- **Silence detector** (`silence.py`): per-feed output check. `SOURCE_NEVER_PRODUCED`
+  for feeds with zero items after `SILENCE_NEVER_PRODUCED_DAYS`; `SOURCE_SILENT` when
+  a feed with history has nothing in the baseline window, or when a busy feed is
+  overdue by `max(SILENCE_MIN_HOURS, SILENCE_GAP_FACTOR * mean gap)`. Alerts appear in
+  `/api/pipeline/liveness` and on the `/status` card; the `silence_check` job (every
+  `SILENCE_CHECK_INTERVAL_HOURS`) pushes newly silent sources to robofang as one
+  bundled message, deduped until a source recovers. User-disabled feeds are skipped;
+  `SILENCE_IGNORE_FEEDS` exempts feeds that may legitimately stay empty.
+- **HF drop fast path**: a new watchlist cluster whose primary is a base model (or a
+  same-author variant) from a non-quanter author, created within
+  `HF_DROP_ALERT_MAX_AGE_HOURS`, is pushed to robofang right away as `HF_MODEL_DROP`
+  with parameter count, license, task and a Q4/Q8/FP16 fit estimate for
+  `GPU_VRAM_GB`, then marked sent so the distillation alert does not repeat it.
+
+### Fixed
+- **Robofang alerts never delivered**: robofang's `FleetEvent` rejects null strings;
+  inbox and fleet-event items have `url=None`, so every alert returned 422.
+  `build_robofang_payload()` now coerces strings, clamps urgency to 0..10 and keeps
+  only scalar tags.
+- **Stale alert flood**: `get_alert_candidates` only returns items fetched within
+  `ALERT_MAX_AGE_HOURS` (48h), so repairing delivery does not page months-old test
+  items at the next 04:55Z run.
+
 
 ### Fixed
 - **Auto-disabled feeds stayed off forever**: a transient local `Errno 2` on

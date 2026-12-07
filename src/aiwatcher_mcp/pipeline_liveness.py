@@ -215,6 +215,23 @@ async def check_pipeline_liveness(*, stale_hours: int = 48) -> dict[str, Any]:
                 }
             )
 
+    try:
+        from aiwatcher_mcp.silence import check_silence
+
+        silence_alerts = await check_silence()
+        checks.append({"name": "source_silence", "ok": not silence_alerts})
+        alerts.extend(silence_alerts)
+    except Exception as exc:  # liveness must still answer if the detector breaks
+        log.error("Silence detector failed: %s", exc)
+        alerts.append(
+            {
+                "severity": "warning",
+                "code": "SILENCE_CHECK_FAILED",
+                "message": f"Silence detector failed: {exc}",
+                "detail": {},
+            }
+        )
+
     for alert in alerts:
         alert.setdefault("source", "aiwatcher_mcp")
 

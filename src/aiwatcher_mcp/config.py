@@ -187,6 +187,36 @@ class Settings(BaseSettings):
         default="http://localhost:10871", alias="ROBOFANG_BACKEND_URL"
     )
     robofang_enabled: bool = Field(default=False, alias="ROBOFANG_ENABLED")
+    # Only items fetched this recently can trigger the daily BREAKING alert. Without it,
+    # fixing delivery would page every stale test item still marked unsent.
+    alert_max_age_hours: int = Field(default=48, alias="ALERT_MAX_AGE_HOURS")
+
+    # --- Silence detector: sources that stopped producing ---
+    silence_alerts_enabled: bool = Field(default=True, alias="SILENCE_ALERTS_ENABLED")
+    silence_check_interval_hours: int = Field(default=6, alias="SILENCE_CHECK_INTERVAL_HOURS")
+    silence_baseline_days: int = Field(default=28, alias="SILENCE_BASELINE_DAYS")
+    # Floor covers arXiv's weekend gap (no mailings Fri/Sat nights).
+    silence_min_hours: int = Field(default=72, alias="SILENCE_MIN_HOURS")
+    silence_gap_factor: float = Field(default=4.0, alias="SILENCE_GAP_FACTOR")
+    silence_min_baseline_items: int = Field(default=5, alias="SILENCE_MIN_BASELINE_ITEMS")
+    silence_never_produced_days: int = Field(default=3, alias="SILENCE_NEVER_PRODUCED_DAYS")
+    silence_ignore_feeds: str = Field(
+        default="",
+        alias="SILENCE_IGNORE_FEEDS",
+        description="Comma-separated feed names exempt from silence alerts",
+    )
+    silence_alert_urgency: float = Field(default=8.0, alias="SILENCE_ALERT_URGENCY")
+
+    # --- HF fast path: lab model drops pushed immediately, not after distillation ---
+    hf_drop_alerts_enabled: bool = Field(default=True, alias="HF_DROP_ALERTS_ENABLED")
+    hf_drop_alert_urgency: float = Field(default=9.0, alias="HF_DROP_ALERT_URGENCY")
+    hf_drop_alert_max_age_hours: int = Field(default=24, alias="HF_DROP_ALERT_MAX_AGE_HOURS")
+    hf_quanter_authors: str = Field(
+        default="unsloth,bartowski,mradermacher,Jackrong,lmstudio-community,TheBloke",
+        alias="HF_QUANTER_AUTHORS",
+        description="Watchlist authors that re-quantize others' models; never fast-path",
+    )
+    gpu_vram_gb: float = Field(default=24.0, alias="GPU_VRAM_GB")
 
     # --- Email delivery (via email-mcp or SMTP) ---
     email_enabled: bool = Field(default=False, alias="EMAIL_ENABLED")
@@ -305,6 +335,12 @@ class Settings(BaseSettings):
         if not self.readly_watchlist.strip():
             return []
         return [part.strip() for part in self.readly_watchlist.split(",") if part.strip()]
+
+    def parsed_silence_ignore_feeds(self) -> set[str]:
+        return {p.strip() for p in self.silence_ignore_feeds.split(",") if p.strip()}
+
+    def parsed_hf_quanter_authors(self) -> set[str]:
+        return {p.strip().lower() for p in self.hf_quanter_authors.split(",") if p.strip()}
 
     def parsed_hf_watchlist(self) -> list[str]:
         if not self.hf_watchlist.strip():

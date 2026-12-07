@@ -16,7 +16,13 @@ from typing import Any
 import httpx
 
 from aiwatcher_mcp.config import get_settings
-from aiwatcher_mcp.database import get_db, record_feed_failure, record_feed_success, upsert_item
+from aiwatcher_mcp.database import (
+    get_db,
+    mark_sent_robofang_by_guid,
+    record_feed_failure,
+    record_feed_success,
+    upsert_item,
+)
 from aiwatcher_mcp.scrubber import Scrubber
 
 log = logging.getLogger(__name__)
@@ -130,6 +136,82 @@ def _base_model(model: dict[str, Any]) -> str | None:
     if isinstance(base, list):
         base = next((b for b in base if isinstance(b, str) and b), None)
     return base if isinstance(base, str) and base else None
+
+
+def _param_count(model: dict[str, Any]) -> int:
+    for key in ("safetensors", "gguf"):
+        meta = model.get(key)
+        if isinstance(meta, dict) and int(meta.get("total") or 0) > 0:
+            return int(meta["total"])
+    return 0
+
+
+def estimate_vram_fit(params: int, vram_gb: float) -> str:
+    """Rough weight-memory estimate per quant level plus ~1.5 GB runtime overhead.
+
+    MoE models need all experts resident, so total params count, not active params.
+    """
+    if params <= 0:
+        return "parameter count unknown"
+    parts = []
+    for label, bits in (("Q4", 4.8), ("Q8", 8.5), ("FP16", 16.0)):
+        need = params * bits / 8 / 1e9 + 1.5
+        verdict = "fits" if need <= vram_gb else "too big"
+        parts.append(f"{label} ~{need:.1f} GB {verdict}")
+    return f"{params / 1e9:.1f}B params on {vram_gb:.0f} GB: " + ", ".join(parts)
+
+
+def _is_fast_path_drop(
+    model: dict[str, Any], quanters: set[str], now: datetime, max_age_hours: int
+) -> bool:
+    """A fresh base model (or same-author variant) from a lab, not a re-quant account."""
+    model_id = _model_id(model)
+    author = model_id.split("/")[0] if "/" in model_id else ""
+    if not author or author.lower() in quanters:
+        return False
+    base = _base_model(model)
+    if base and base != model_id and base.split("/")[0] != author:
+        return False
+    created_raw = model.get("createdAt")
+    if not created_raw:
+        return False
+    try:
+        created = datetime.fromisoformat(str(created_raw).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return now - created <= timedelta(hours=max_age_hours)
+
+
+async def _push_model_drop(
+    primary: dict[str, Any], derivatives: list[dict[str, Any]], item: dict[str, Any]
+) -> bool:
+    from aiwatcher_mcp.alerting import fire_robofang_alert
+
+    cfg = get_settings()
+    model_id = _model_id(primary)
+    card = primary.get("cardData") or {}
+    license_ = card.get("license") if isinstance(card, dict) else None
+    lines = [estimate_vram_fit(_param_count(primary), cfg.gpu_vram_gb)]
+    if license_:
+        lines.append(f"License: {license_}")
+    if primary.get("pipeline_tag"):
+        lines.append(f"Task: {primary['pipeline_tag']}")
+    if derivatives:
+        lines.append(f"{len(derivatives)} variants already up")
+    alert = {
+        "title": f"New model: {model_id}",
+        "url": f"https://huggingface.co/{model_id}",
+        "summary": "\n".join(lines),
+        "urgency_score": cfg.hf_drop_alert_urgency,
+        "tags": ["huggingface", "hf-drop", f"hf-author:{model_id.split('/')[0]}"],
+    }
+    if await fire_robofang_alert(alert, event="HF_MODEL_DROP"):
+        await mark_sent_robofang_by_guid(item["guid"])
+        log.info("HF fast-path alert: %s", model_id)
+        return True
+    return False
 
 
 def _cluster_key(model: dict[str, Any]) -> str:
@@ -279,6 +361,9 @@ async def _ingest_model_clusters(
     min_bytes = cfg.hf_min_weight_bytes
     scrubber = Scrubber()
     new_count = 0
+    fast_path = guid_prefix == "watchlist" and cfg.hf_drop_alerts_enabled
+    quanters = cfg.parsed_hf_quanter_authors()
+    now = datetime.now(tz=UTC)
 
     gated = [m for m in models if _has_real_weights(m, min_bytes)]
     skipped = len(models) - len(gated)
@@ -327,6 +412,13 @@ async def _ingest_model_clusters(
 
         if await upsert_item(feed_id, item):
             new_count += 1
+            if fast_path and _is_fast_path_drop(
+                primary, quanters, now, cfg.hf_drop_alert_max_age_hours
+            ):
+                try:
+                    await _push_model_drop(primary, derivatives, item)
+                except Exception as exc:  # alerting must never break ingestion
+                    log.warning("HF fast-path alert failed for %s: %s", model_id, exc)
 
     return new_count
 

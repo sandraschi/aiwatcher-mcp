@@ -86,6 +86,13 @@ async def _job_distill() -> None:
         log.info("Distillation completed: %d items processed", count)
 
 
+async def _job_silence() -> None:
+    from aiwatcher_mcp.silence import push_new_silence_alerts
+
+    pushed = await push_new_silence_alerts()
+    log.info("Silence check: %d newly silent sources pushed", len(pushed))
+
+
 async def _job_alerts() -> None:
     from aiwatcher_mcp.alerting import process_alerts
 
@@ -379,6 +386,16 @@ def start_scheduler() -> None:
             id="hn_poll",
             replace_existing=True,
             misfire_grace_time=120,
+        )
+
+    # Silence detector: push sources that stopped producing (2026-12-07)
+    if cfg.silence_alerts_enabled:
+        sched.add_job(
+            _job_silence,
+            trigger=IntervalTrigger(hours=cfg.silence_check_interval_hours),
+            id="silence_check",
+            replace_existing=True,
+            misfire_grace_time=600,
         )
 
     if cfg.readly_enabled and cfg.parsed_readly_watchlist():

@@ -590,15 +590,39 @@ async def update_item_scores(
         await db.commit()
 
 
-async def get_alert_candidates(threshold: float) -> list[dict]:
+async def get_alert_candidates(threshold: float, max_age_hours: int | None = None) -> list[dict]:
+    query = """SELECT i.*, f.name as feed_name FROM items i
+               JOIN feeds f ON f.id = i.feed_id
+               WHERE i.urgency_score >= ? AND i.sent_robofang = 0"""
+    params: list[Any] = [threshold]
+    if max_age_hours:
+        query += " AND i.fetched_at >= datetime('now', ?)"
+        params.append(f"-{int(max_age_hours)} hours")
+    query += " ORDER BY i.urgency_score DESC"
+    async with get_db() as db, db.execute(query, params) as cur:
+        return [dict(r) for r in await cur.fetchall()]
+
+
+async def mark_sent_robofang_by_guid(guid: str) -> None:
+    async with get_db() as db:
+        await db.execute("UPDATE items SET sent_robofang=1 WHERE guid=?", (guid,))
+        await db.commit()
+
+
+async def get_feed_activity(baseline_days: int) -> list[dict]:
+    """Per-feed item counts and last item time, for the silence detector."""
     async with (
         get_db() as db,
         db.execute(
-            """SELECT i.*, f.name as feed_name FROM items i
-               JOIN feeds f ON f.id = i.feed_id
-               WHERE i.urgency_score >= ? AND i.sent_robofang = 0
-               ORDER BY i.urgency_score DESC""",
-            (threshold,),
+            """SELECT f.id, f.name, f.feed_type, f.enabled, f.auto_disabled_at,
+                      f.created_at, f.last_fetched,
+                      COUNT(i.id) AS total_items,
+                      MAX(i.fetched_at) AS last_item_at,
+                      SUM(CASE WHEN i.fetched_at >= datetime('now', ?) THEN 1 ELSE 0 END)
+                          AS baseline_items
+               FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
+               GROUP BY f.id""",
+            (f"-{int(baseline_days)} days",),
         ) as cur,
     ):
         return [dict(r) for r in await cur.fetchall()]

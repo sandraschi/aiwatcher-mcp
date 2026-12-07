@@ -32,21 +32,46 @@ def get_alert_channel_stats() -> dict[str, int]:
     return dict(_channel_stats)
 
 
-async def fire_robofang_alert(item: dict) -> bool:
-    """POST a BREAKING item to robofang Council bridge."""
+def build_robofang_payload(item: dict, event: str = "BREAKING_AI_NEWS") -> dict:
+    """Shape an item for robofang's FleetEvent model.
+
+    FleetEvent is strict: str fields reject null, urgency must be 0..10, tags must be
+    list[str]. Fleet-event and inbox items carry url=None, which made every alert
+    fail with 422 until 2026-12-07.
+    """
+    raw_tags = item.get("tags") or "[]"
+    if isinstance(raw_tags, str):
+        try:
+            raw_tags = json.loads(raw_tags)
+        except json.JSONDecodeError:
+            raw_tags = []
+    tags = (
+        [str(t) for t in raw_tags if isinstance(t, str | int | float)]
+        if isinstance(raw_tags, list)
+        else []
+    )
+    try:
+        urgency = float(item.get("urgency_score") or 0.0)
+    except (TypeError, ValueError):
+        urgency = 0.0
+    return {
+        "source": "aiwatcher-mcp",
+        "event": event,
+        "urgency": min(10.0, max(0.0, urgency)),
+        "title": str(item.get("title") or ""),
+        "url": str(item.get("url") or ""),
+        "summary": str(item.get("distilled_summary") or item.get("summary") or ""),
+        "tags": tags,
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
+
+
+async def fire_robofang_alert(item: dict, event: str = "BREAKING_AI_NEWS") -> bool:
+    """POST an item to the robofang Council bridge (BREAKING news, drops, silence)."""
     cfg = get_settings()
     if not cfg.robofang_enabled:
         return False
-    payload = {
-        "source": "aiwatcher-mcp",
-        "event": "BREAKING_AI_NEWS",
-        "urgency": item.get("urgency_score", 0),
-        "title": item["title"],
-        "url": item.get("url", ""),
-        "summary": item.get("distilled_summary") or item.get("summary", ""),
-        "tags": json.loads(item.get("tags") or "[]"),
-        "timestamp": datetime.now(UTC).isoformat(),
-    }
+    payload = build_robofang_payload(item, event)
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.post(
@@ -54,7 +79,7 @@ async def fire_robofang_alert(item: dict) -> bool:
                 json=payload,
             )
             resp.raise_for_status()
-            log.info("Robofang alerted: '%s'", item["title"][:60])
+            log.info("Robofang alerted [%s]: '%s'", event, payload["title"][:60])
             _channel_stats["robofang_ok"] += 1
             return True
     except Exception as exc:
@@ -118,7 +143,7 @@ async def process_alerts() -> list[str]:
     Returns list of alerted item titles.
     """
     cfg = get_settings()
-    candidates = await get_alert_candidates(cfg.alert_threshold)
+    candidates = await get_alert_candidates(cfg.alert_threshold, cfg.alert_max_age_hours)
     if not candidates:
         log.info("No alert candidates above threshold %.1f", cfg.alert_threshold)
         return []
