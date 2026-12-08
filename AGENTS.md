@@ -106,7 +106,7 @@ Follow the **Explore → Plan → Implement → Commit** loop from fleet standar
 | `src/aiwatcher_mcp/ingestion.py` | RSS/Atom feed polling — scrubber wired here |
 | `src/aiwatcher_mcp/gmail_ingestion.py` | Alpha Signal email ingestion — scrubber wired |
 | `src/aiwatcher_mcp/arxiv_ingestion.py` | ArXiv paper ingestion — scrubber wired |
-| `src/aiwatcher_mcp/readly_ingestion.py` | Readly magazine ingestion \u2014 scrubber wired |
+| `src/aiwatcher_mcp/readly_ingestion.py` | Readly magazine ingestion - scrubber wired |
 | `src/aiwatcher_mcp/currentai/` | Current AI Stack Gap Map integration -- fetcher, store, differ |
 | `src/aiwatcher_mcp/data/spam_blocklist.txt` | User-editable spam domain blocklist |
 | `justfile` | All dev commands |
