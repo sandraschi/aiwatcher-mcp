@@ -37,7 +37,7 @@ def configure_test_env(tmp_db_path: str) -> None:
     os.environ.setdefault("GMAIL_ENABLED", "false")
     os.environ.setdefault("DISTILLATION_FLASH_ENABLED", "false")
     os.environ.setdefault("LLM_FALLBACK_PROVIDER", "anthropic")
-    os.environ.setdefault("LLM_FALLBACK_MODEL", "deepseek-v4-flash")
+    os.environ.setdefault("LLM_FALLBACK_MODEL", "deepseek-flash")
 
     # Force-disable live integrations that tests must never reach, even when
     # .env enables them (EMAIL_ENABLED=true, DISCORD_MCP_URL etc. are set in

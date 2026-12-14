@@ -83,7 +83,7 @@ class Settings(BaseSettings):
 
     # --- Anthropic (Claude - expensive, quality-critical only) ---
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
-    distillation_model: str = Field(default="deepseek-v4-flash", alias="DISTILLATION_MODEL")
+    distillation_model: str = Field(default="deepseek-flash", alias="DISTILLATION_MODEL")
     distillation_interval_hours: int = Field(default=6, alias="DISTILLATION_INTERVAL_HOURS")
     digest_cache_ttl_minutes: int = Field(default=60, alias="DIGEST_CACHE_TTL_MINUTES")
     feed_decay_days: int = Field(default=30, alias="FEED_DECAY_DAYS")

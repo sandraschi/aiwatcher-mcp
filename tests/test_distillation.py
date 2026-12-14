@@ -47,7 +47,7 @@ def _force_anthropic_provider(monkeypatch):
     monkeypatch.setenv("DISTILLATION_FLASH_ENABLED", "false")
     # Prevent _get_llm_response from hanging on ollama/lmstudio fallback when mock fails
     monkeypatch.setenv("LLM_FALLBACK_PROVIDER", "anthropic")
-    monkeypatch.setenv("LLM_FALLBACK_MODEL", "deepseek-v4-flash")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "deepseek-flash")
     # Reset cached settings singleton so new env takes effect
     import aiwatcher_mcp.config as cfg_mod
 

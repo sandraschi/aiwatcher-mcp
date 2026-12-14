@@ -472,7 +472,7 @@ async def api_llm_models(request: Request) -> JSONResponse:
                     data = resp.json()
                     models = [m["id"] for m in data.get("data", []) if m.get("id")]
                     return JSONResponse({"models": models})
-                return JSONResponse({"models": ["deepseek-chat", "deepseek-reasoner"]})
+                return JSONResponse({"models": ["deepseek-flash"]})
 
             else:
                 # LM Studio / OpenAI-compatible local
