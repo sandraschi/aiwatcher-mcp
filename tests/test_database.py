@@ -272,3 +272,98 @@ async def test_find_similar_item_returns_none_for_different_titles():
 
     similar = await _find_similar_item("World Cup Results: Argentina Wins", 2)
     assert similar is None
+
+
+def _naive_best_match(title: str, summary: str | None, rows: list[dict]) -> dict | None:
+    """The original dedup algorithm: full ratio() on every row, no pre-filter."""
+    from difflib import SequenceMatcher
+
+    norm_title = title.lower().strip()
+    norm_body = f"{title} {summary or ''}".lower().strip()
+    best_score, best = 0.0, None
+    for row in rows:
+        existing_title = (row["title"] or "").lower().strip()
+        existing_body = f"{row['title']} {row['summary'] or ''}".lower().strip()
+        ratio = max(
+            SequenceMatcher(None, norm_title, existing_title).ratio(),
+            SequenceMatcher(None, norm_body, existing_body).ratio(),
+        )
+        if ratio > best_score:
+            best_score, best = ratio, row
+    return best if best_score >= 0.85 else None
+
+
+def test_best_similar_row_matches_naive_algorithm():
+    """The pre-filters are upper bounds, so they must never change a result."""
+    import random
+
+    from aiwatcher_mcp.database import _best_similar_row
+
+    rng = random.Random(131)
+    words = ["claude", "model", "release", "agent", "openai", "google", "weights", "chip", "new"]
+
+    def text(n: int) -> str:
+        return " ".join(rng.choice(words) for _ in range(n))
+
+    rows = [{"id": i, "title": text(6), "summary": text(rng.randint(0, 40))} for i in range(60)]
+    rows.append({"id": 60, "title": "Untitled", "summary": None})
+    matched = 0
+    for _ in range(120):
+        src = rng.choice(rows)
+        title, body = src["title"].split(), (src["summary"] or "").split()
+        for part in (title, body):  # mutate 0-3 words so scores straddle the threshold
+            for _ in range(rng.randint(0, 3)):
+                if part:
+                    part[rng.randrange(len(part))] = rng.choice(words)
+        args = (" ".join(title), " ".join(body) or None, rows)
+        expected = _naive_best_match(*args)
+        assert _best_similar_row(*args) == expected
+        matched += expected is not None
+    assert 0 < matched < 120  # both outcomes were exercised
+
+
+@pytest.mark.asyncio
+async def test_find_similar_item_keeps_event_loop_responsive():
+    """BUG-132: comparing long summaries froze the loop, so /api/health never answered."""
+    import asyncio
+    import random
+    import time
+
+    from aiwatcher_mcp.database import _find_similar_item, upsert_item
+
+    rng = random.Random(7)
+    # Over 100 distinct characters: difflib skips any that make up more than 1% of a text.
+    letters = [chr(c) for c in range(0x3B1, 0x3B1 + 25)] + [chr(c) for c in range(0x4E00, 0x4E80)]
+    base = "".join(rng.choice(letters) for _ in range(6000))
+    for i in range(6):
+        # Same characters in another order: no cheap bound can reject these pairs.
+        shuffled = "".join(rng.sample(base, len(base)))
+        await upsert_item(
+            1,
+            {
+                "guid": f"long-{i}",
+                "title": f"Long article {i}",
+                "url": f"https://example.com/long-{i}",
+                "summary": shuffled,
+            },
+        )
+
+    worst = 0.0
+
+    async def heartbeat() -> None:
+        nonlocal worst
+        while True:
+            start = time.perf_counter()
+            await asyncio.sleep(0.01)
+            worst = max(worst, time.perf_counter() - start)
+
+    beat = asyncio.create_task(heartbeat())
+    await asyncio.sleep(0.05)
+    started = time.perf_counter()
+    await _find_similar_item("Something else entirely", 2, summary=base)
+    took = time.perf_counter() - started
+    await asyncio.sleep(0.05)
+    beat.cancel()
+
+    assert took > 0.5, "workload too light to prove anything"
+    assert worst < 0.25, f"event loop blocked for {worst:.2f}s"

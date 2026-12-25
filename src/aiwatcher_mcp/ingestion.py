@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import ssl
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any
 
 import feedparser
@@ -16,6 +18,7 @@ from aiwatcher_mcp.database import (
     FEED_AUTO_RETRY_HOURS,
     _find_similar_item,
     get_feeds,
+    is_item_stored,
     record_feed_failure,
     record_feed_success,
     upsert_item,
@@ -99,6 +102,10 @@ async def poll_feed(feed_id: int, url: str, feed_name: str) -> int:
             if hasattr(entry, "content") and entry.content:
                 content_html = entry.content[0].get("value")
 
+            # upsert_item would reject it anyway; skip the costly comparison (BUG-132).
+            if await is_item_stored(guid, link):
+                continue
+
             similar = await _find_similar_item(title, feed_id, summary=summary)
             if similar:
                 continue
@@ -146,9 +153,17 @@ async def poll_feed(feed_id: int, url: str, feed_name: str) -> int:
     return new_count
 
 
+@cache
+def _ssl_context() -> ssl.SSLContext:
+    """One shared TLS context: building it blocks the event loop for about 0.4 s."""
+    return httpx.create_ssl_context()
+
+
 async def _fetch_feed_content(url: str, feed_name: str) -> str:
     """Fetch feed content with standard headers."""
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=20, follow_redirects=True, verify=_ssl_context()
+    ) as client:
         resp = await client.get(url, headers={"User-Agent": "aiwatcher-mcp/0.2"})
         resp.raise_for_status()
         return resp.text
@@ -164,7 +179,9 @@ async def _try_fallback_feed(feed_id: int, original_url: str, feed_name: str) ->
     parsed = urlparse(original_url)
     domain = f"{parsed.scheme}://{parsed.netloc}"
 
-    async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=10, follow_redirects=True, verify=_ssl_context()
+    ) as client:
         for path in FEED_FALLBACK_PATHS:
             fallback = f"{domain.rstrip('/')}{path}"
             if fallback == original_url:

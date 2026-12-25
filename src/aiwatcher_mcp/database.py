@@ -8,8 +8,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from difflib import SequenceMatcher
 from typing import Any
 
 import aiosqlite
@@ -480,6 +482,15 @@ async def record_feed_failure(feed_id: int, error: str) -> bool:
 # ── Items ──────────────────────────────────────────────────────────────────────
 
 
+async def is_item_stored(guid: str, url: str | None) -> bool:
+    """True if upsert_item would reject this item as a guid or url duplicate."""
+    async with (
+        get_db() as db,
+        db.execute("SELECT 1 FROM items WHERE guid=? OR url=? LIMIT 1", (guid, url)) as cur,
+    ):
+        return await cur.fetchone() is not None
+
+
 async def upsert_item(feed_id: int, item: dict[str, Any]) -> bool:
     """
     Insert item if new (by guid or url). Returns True if inserted.
@@ -920,6 +931,47 @@ async def get_bundle_stats(bundle_id: int) -> dict | None:
 # ── Cross-feed dedup ─────────────────────────────────────────────────────────
 
 
+_SIMILARITY_THRESHOLD = 0.85
+
+
+def _ratio_at_least(a: str, a_chars: Counter[str], b: str, floor: float) -> float:
+    """SequenceMatcher ratio of a and b, or 0.0 if it cannot reach floor.
+
+    ratio() is roughly quadratic. Text length and shared character counts are both
+    upper bounds on it and cost almost nothing, so they rule out most pairs first.
+    """
+    total = len(a) + len(b)
+    if not total:
+        return 1.0
+    if 2.0 * min(len(a), len(b)) / total < floor:
+        return 0.0
+    if 2.0 * (a_chars & Counter(b)).total() / total < floor:
+        return 0.0
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def _best_similar_row(title: str, summary: str | None, rows: list[dict]) -> dict | None:
+    """Most similar row by title or title+summary, if it reaches the threshold."""
+    norm_title = title.lower().strip()
+    norm_body = f"{title} {summary or ''}".lower().strip()
+    title_chars = Counter(norm_title)
+    body_chars = Counter(norm_body)
+    best_score = 0.0
+    best_match = None
+    for row in rows:
+        existing_title = (row["title"] or "").lower().strip()
+        existing_body = f"{row['title']} {row['summary'] or ''}".lower().strip()
+        floor = max(best_score, _SIMILARITY_THRESHOLD)
+        ratio = max(
+            _ratio_at_least(norm_title, title_chars, existing_title, floor),
+            _ratio_at_least(norm_body, body_chars, existing_body, floor),
+        )
+        if ratio >= _SIMILARITY_THRESHOLD and ratio > best_score:
+            best_score = ratio
+            best_match = row
+    return best_match
+
+
 async def _find_similar_item(
     title: str,
     exclude_feed_id: int,
@@ -936,29 +988,11 @@ async def _find_similar_item(
             (exclude_feed_id,),
         ) as cur,
     ):
-        rows = await cur.fetchall()
-        if not rows:
-            return None
-
-    from difflib import SequenceMatcher
-
-    norm_title = title.lower().strip()
-    norm_body = f"{title} {summary or ''}".lower().strip()
-    best_score = 0.0
-    best_match = None
-    for row in rows:
-        existing_title = (row["title"] or "").lower().strip()
-        existing_body = f"{row['title']} {row['summary'] or ''}".lower().strip()
-        title_ratio = SequenceMatcher(None, norm_title, existing_title).ratio()
-        body_ratio = SequenceMatcher(None, norm_body, existing_body).ratio()
-        ratio = max(title_ratio, body_ratio)
-        if ratio > best_score:
-            best_score = ratio
-            best_match = dict(row)
-
-    if best_score >= 0.85 and best_match:
-        return best_match
-    return None
+        rows = [dict(row) for row in await cur.fetchall()]
+    if not rows:
+        return None
+    # BUG-132: CPU-bound (seconds on long summaries), so never on the event loop.
+    return await asyncio.to_thread(_best_similar_row, title, summary, rows)
 
 
 # ── Digest persistence ─────────────────────────────────────────────────────────

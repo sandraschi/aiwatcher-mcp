@@ -3,6 +3,19 @@
 
 All notable changes to aiwatcher-mcp are documented here.
 
+## [Unreleased] - 2026-12-25 (service hang during feed polls)
+
+### Fixed
+- **Service hung on every feed poll (BUG-132)**: the cross-feed duplicate check ran
+  `difflib.SequenceMatcher` on the event loop, comparing each feed entry with the full
+  summary of every item from the last 48 hours. With summaries up to 148,000 characters
+  the loop froze for seconds at a time, `/api/health` timed out, and the watchdog
+  restarted the service before a poll could finish. Entries that are already stored are
+  now skipped before the comparison, pairs that cannot reach the threshold are ruled out
+  with two cheap upper bounds, and the rest runs in a worker thread. Which items count as
+  duplicates is unchanged. Feed requests also share one TLS context, because building one
+  per feed blocked the loop for about 0.4 s each.
+
 ## [Unreleased] - 2026-12-07 (silence detector, HF drop fast path, robofang fix)
 
 ### Added
