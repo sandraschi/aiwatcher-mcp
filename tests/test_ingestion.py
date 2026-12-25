@@ -150,3 +150,51 @@ async def test_poll_feed_skips_similar_title():
         )
 
     assert count == 0  # Similar title should be deduped
+
+
+@pytest.mark.asyncio
+async def test_poll_feed_does_not_compare_already_stored_entries(monkeypatch):
+    """BUG-132: a repeat poll must not pay for similarity checks on known items."""
+    from aiwatcher_mcp import ingestion
+
+    compared: list[str] = []
+    real = ingestion._find_similar_item
+
+    async def spy(title, *args, **kwargs):
+        compared.append(title)
+        return await real(title, *args, **kwargs)
+
+    monkeypatch.setattr(ingestion, "_find_similar_item", spy)
+
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get("https://example.com/rss").mock(return_value=Response(200, text=RSS_SAMPLE))
+        assert await ingestion.poll_feed(1, "https://example.com/rss", "Test Feed") == 2
+        assert len(compared) == 2
+        compared.clear()
+        assert await ingestion.poll_feed(1, "https://example.com/rss", "Test Feed") == 0
+
+    assert compared == []
+
+
+@pytest.mark.asyncio
+async def test_poll_feed_reuses_one_tls_context(monkeypatch):
+    """BUG-132: loading CA certificates blocks the event loop (about 0.4 s), so do it once."""
+    import ssl
+
+    from aiwatcher_mcp import ingestion
+
+    created: list[int] = []
+    real = ssl.create_default_context
+
+    def spy(*args, **kwargs):
+        created.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ssl, "create_default_context", spy)
+
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get("https://example.com/rss").mock(return_value=Response(200, text=RSS_SAMPLE))
+        for _ in range(3):
+            await ingestion.poll_feed(1, "https://example.com/rss", "Test Feed")
+
+    assert len(created) <= 1
