@@ -83,8 +83,8 @@ Start your day by checking what was delivered in the latest digest, or generate 
 ```python
 # See what digests have been generated recently
 history = get_digest_history(limit=5)
-for digest in history['digests']:
-    sent = digest.get('sent_at', 'not sent yet')
+for digest in history["digests"]:
+    sent = digest.get("sent_at", "not sent yet")
     print(f"[{digest['generated_at']}] {digest['subject']}")
     print(f"  {digest['item_count']} items | sent: {sent}")
 
@@ -108,16 +108,14 @@ Add a new RSS feed to your monitoring list and trigger an immediate poll to inge
 ```python
 # Add a feed
 feed = add_feed(
-    name="VentureBeat AI",
-    url="https://venturebeat.com/category/ai/feed/",
-    feed_type="rss"
+    name="VentureBeat AI", url="https://venturebeat.com/category/ai/feed/", feed_type="rss"
 )
 print(f"Added feed ID: {feed['id']}")
 
 # Manually poll all feeds to ingest immediately
 result = poll_feeds()
 print(f"New items: {result['total_new']}")
-for feed_name, count in result['by_feed'].items():
+for feed_name, count in result["by_feed"].items():
     print(f"  {feed_name}: {count} new items")
 ```
 
@@ -138,17 +136,13 @@ print(f"System prompt: {bundle['system_prompt']}")
 print(f"Suggested feeds: {bundle['suggested_feeds']}")
 
 # Add the suggested feeds
-for feed_url in bundle['suggested_feeds']:
-    feed = add_feed(
-        name=f"Quantum - {feed_url.split('/')[2]}",
-        url=feed_url,
-        feed_type="rss"
-    )
+for feed_url in bundle["suggested_feeds"]:
+    feed = add_feed(name=f"Quantum - {feed_url.split('/')[2]}", url=feed_url, feed_type="rss")
     print(f"  Added feed: {feed['name']}")
 
 # Link feeds to the bundle
 # After adding feeds, link them to the bundle for scoring
-link_feed_to_bundle(feed_id=feed['id'], bundle_id=bundle['id'])
+link_feed_to_bundle(feed_id=feed["id"], bundle_id=bundle["id"])
 
 # Verify the bundle was created
 bundles = get_bundles_list()
@@ -165,7 +159,7 @@ Manually trigger the distillation pipeline to score and summarize unprocessed it
 # Before distilling, check what's pending by looking at top items
 # (if empty, items haven't been scored yet)
 top = get_top_items(limit=5, hours=48)
-if top['count'] == 0:
+if top["count"] == 0:
     print("No scored items yet — running distillation...")
 
 # Run distillation (default batch size: 20 items)
@@ -175,8 +169,8 @@ print(f"Distilled {result['items_distilled']} items")
 # Now check the scored items
 top = get_top_items(limit=10, hours=24)
 print(f"\nTop 10 items (sorted by urgency):")
-for item in top['items']:
-    urgency_display = "!" * int(item['urgency'] // 2)
+for item in top["items"]:
+    urgency_display = "!" * int(item["urgency"] // 2)
     print(f"  [{item['urgency']}/10] {urgency_display} {item['title']}")
     print(f"    Source: {item['source']} | Tags: {', '.join(item['tags'])}")
     print(f"    Summary: {item['summary'][:120]}...")
@@ -192,20 +186,16 @@ Discover real, validated RSS feeds for any topic. This tool actually fetches and
 feeds = find_feeds_for_topic(topic="Formula 1")
 print(f"Bundle name: {feeds['name']}")
 print(f"\nSuggested feeds ({len(feeds['suggested_feeds'])} found):")
-for feed in feeds['suggested_feeds']:
-    verified = "VERIFIED" if feed.get('verified') else "UNVERIFIED"
-    title = feed.get('title', feed['url'])
+for feed in feeds["suggested_feeds"]:
+    verified = "VERIFIED" if feed.get("verified") else "UNVERIFIED"
+    title = feed.get("title", feed["url"])
     print(f"  [{verified}] {title}")
     print(f"    URL: {feed['url']}")
 
 # Add the verified feeds to your ingestion pipeline
-for feed in feeds['suggested_feeds']:
-    if feed.get('verified'):
-        add_feed(
-            name=feed.get('title', 'Untitled Feed'),
-            url=feed['url'],
-            feed_type="rss"
-        )
+for feed in feeds["suggested_feeds"]:
+    if feed.get("verified"):
+        add_feed(name=feed.get("title", "Untitled Feed"), url=feed["url"], feed_type="rss")
 ```
 
 ### Tutorial 6: Import an OPML Subscription List
@@ -224,8 +214,10 @@ with open("C:\\Users\\sandr\\feeds.opml", "r", encoding="utf-8") as f:
 result = import_opml(opml_xml=opml_content)
 
 print(f"Imported {result['count']} feeds ({result.get('errors', 0)} errors)")
-for feed in result['imported']:
-    status_icon = "+" if feed['status'] == 'added' else "=" if feed['status'] == 'duplicate' else "?"
+for feed in result["imported"]:
+    status_icon = (
+        "+" if feed["status"] == "added" else "=" if feed["status"] == "duplicate" else "?"
+    )
     print(f"  {status_icon} {feed['status']}: {feed['name']}")
 
 # Poll the newly imported feeds
@@ -241,9 +233,9 @@ Manually trigger the alert pipeline to check if any items need immediate attenti
 
 ```python
 alerts = check_alerts()
-if alerts['count'] > 0:
+if alerts["count"] > 0:
     print("ALERTS TRIGGERED:")
-    for title in alerts['alerted']:
+    for title in alerts["alerted"]:
         print(f"  !!! {title}")
     print(f"\nTotal: {alerts['count']} critical items")
 else:
@@ -252,7 +244,7 @@ else:
 # Check what the alert threshold is
 # Items with urgency >= 8.5 trigger alerts
 night_items = get_top_items(limit=5, hours=12)
-if night_items['count'] > 0:
+if night_items["count"] > 0:
     print(f"\nHighest urgency in last 12 hours: {night_items['items'][0]['urgency']}/10")
 ```
 
@@ -263,7 +255,7 @@ Search across your entire ingested corpus using SQLite FTS5 full-text search wit
 ```python
 # Simple keyword search
 results = search_items(query="transformer AI", limit=10)
-for item in results['items']:
+for item in results["items"]:
     print(f"[{item['urgency']}/10] {item['title']}")
     print(f"  {item['source']} | Tags: {', '.join(item['tags'])}")
     print(f"  {item['summary'][:100]}...")
@@ -278,11 +270,11 @@ print(f"Non-survey articles: {results['count']}")
 
 # Prefix wildcard search
 results = search_items(query="GPU* OR TPU*", limit=20)
-for item in results['items']:
+for item in results["items"]:
     print(f"  Hardware news: {item['title']} ({item['source']})")
 
 # Phrase search
-results = search_items(query='\"reinforcement learning\"', limit=10)
+results = search_items(query='"reinforcement learning"', limit=10)
 print(f"\nPhrase match count: {results['count']}")
 ```
 
@@ -301,26 +293,30 @@ Assess whether your interest bundles are producing useful signal, and spot emerg
 ```python
 # Check health of a specific bundle
 health = get_bundle_health(bundle_id=1)
-if 'error' not in health:
+if "error" not in health:
     print(f"Bundle: {health['name']}")
     print(f"Total items: {health['total_items']}")
     print(f"Avg urgency: {health['avg_urgency']:.1f}/10")
     print(f"Avg relevance: {health['avg_relevance']:.1f}/10")
 
     print("\nTop tags:")
-    for tag in health.get('top_tags', []):
-        print(f"  #{tag['tag']}: {tag['count']} mentions, avg urgency {tag.get('avg_urgency', 0):.1f}")
+    for tag in health.get("top_tags", []):
+        print(
+            f"  #{tag['tag']}: {tag['count']} mentions, avg urgency {tag.get('avg_urgency', 0):.1f}"
+        )
 
     print("\nFeed contributions:")
-    for feed in health.get('feeds', []):
+    for feed in health.get("feeds", []):
         print(f"  {feed['name']}: {feed['items']} items")
 
 # View emerging tag trends across all bundles
 trends = get_tag_trends(days=7, limit=20)
 print(f"\n=== Tag Trends (last {trends['days']} days) ===")
-for trend in trends['trends']:
-    bar = "#" * (trend['count'] // 5)
-    print(f"  #{trend['tag']:20s} {bar} {trend['count']:3d} items | urgency {trend.get('avg_urgency', 0):.1f}")
+for trend in trends["trends"]:
+    bar = "#" * (trend["count"] // 5)
+    print(
+        f"  #{trend['tag']:20s} {bar} {trend['count']:3d} items | urgency {trend.get('avg_urgency', 0):.1f}"
+    )
 
 # Weekly vs daily comparison
 weekly = get_tag_trends(days=7, limit=20)
@@ -336,11 +332,11 @@ Check whether your ingestion pipeline is healthy and all feeds are being polled 
 # Check pipeline health
 liveness = pipeline_liveness(stale_hours=48)
 print(f"Pipeline healthy: {liveness.get('healthy')}")
-if not liveness['healthy']:
+if not liveness["healthy"]:
     print(f"Issues found:")
-    for warning in liveness.get('warnings', []):
+    for warning in liveness.get("warnings", []):
         print(f"  WARNING: {warning}")
-    for feed_name in liveness.get('stale_feeds', []):
+    for feed_name in liveness.get("stale_feeds", []):
         print(f"  STALE: {feed_name}")
 else:
     print("All feeds healthy and up to date")
@@ -354,8 +350,8 @@ print(f"  Disabled: {health['disabled']}")
 print(f"  Low signal: {health['low_signal']}")
 
 # Inspect failing feeds
-for feed in health['feeds']:
-    if feed['consecutive_failures'] > 0:
+for feed in health["feeds"]:
+    if feed["consecutive_failures"] > 0:
         print(f"\n  Failing feed: {feed['name']}")
         print(f"  Failures: {feed['consecutive_failures']}")
         print(f"  Last error: {feed.get('last_error', 'unknown')}")
@@ -379,7 +375,7 @@ event = ingest_fleet_event(
     summary="Battery dropped below 10% during cleaning cycle, robot may be stranded",
     source="robofang",
     url="http://robofang.local/events/evt-12345",
-    urgency_hint=9.0  # Pre-scored: very urgent
+    urgency_hint=9.0,  # Pre-scored: very urgent
 )
 print(f"Event ingested: ID {event.get('id')}")
 
@@ -388,7 +384,7 @@ event = ingest_fleet_event(
     title="New PR: Add Overseerr support to arr-mcp",
     summary="Added automatic Overseerr request routing to the arr-mcp orchestration pipeline",
     source="github",
-    url="https://github.com/sandraschi/arr-mcp/pull/42"
+    url="https://github.com/sandraschi/arr-mcp/pull/42",
 )
 print(f"PR event ingested: {event['title']}")
 
@@ -397,7 +393,7 @@ event = ingest_fleet_event(
     title="New book in Calibre: 'The Age of AI' by Henry Kissinger",
     summary="Added to Calibre library 'AI News'",
     source="calibre-mcp",
-    url=""
+    url="",
 )
 
 # Example: a monitoring disk alert
@@ -405,12 +401,12 @@ event = ingest_fleet_event(
     title="Server disk usage at 92%",
     summary="C: drive on dev-box has only 8GB remaining",
     source="monitoring",
-    urgency_hint=8.5
+    urgency_hint=8.5,
 )
 
 # Check if the event appeared in top items
 latest = get_top_items(limit=5, hours=48)
-for item in latest['items']:
+for item in latest["items"]:
     print(f"  [{item['urgency']}/10] {item['title']}")
 ```
 
@@ -473,7 +469,7 @@ If you have a Readly-MCP bridge configured, you can poll magazine articles direc
 # View current Readly watchlist
 watchlist = readly_watchlist(action="get")
 print(f"Current watchlist ({watchlist['count']} magazines):")
-for mag in watchlist['watchlist']:
+for mag in watchlist["watchlist"]:
     print(f"  {mag}")
 print(f"Readly enabled: {watchlist['readly_enabled']}")
 print(f"Poll interval: {watchlist['poll_interval_hours']}h")
@@ -484,7 +480,7 @@ readly_watchlist(action="add", magazines="Wired, MIT Technology Review, Nature")
 # Verify the updated list
 watchlist = readly_watchlist(action="get")
 print(f"\nUpdated watchlist ({watchlist['count']} magazines):")
-for mag in watchlist['watchlist']:
+for mag in watchlist["watchlist"]:
     print(f"  {mag}")
 
 # Manually poll Readly
@@ -544,8 +540,8 @@ print(f"Auto-disabled: {health['disabled']}")
 print(f"Low-signal feeds: {health['low_signal']}")
 
 # Inspect low-signal feeds in detail
-for feed in health['feeds']:
-    if feed.get('quality_flag') == 'low_signal':
+for feed in health["feeds"]:
+    if feed.get("quality_flag") == "low_signal":
         print(f"\n  LOW SIGNAL: {feed['name']}")
         print(f"  URL: {feed['url']}")
         print(f"  Last fetched: {feed.get('last_fetched', 'never')}")
@@ -577,18 +573,22 @@ feeds_to_add = [
 feed_ids = []
 for name, url, ftype in feeds_to_add:
     result = add_feed(name=name, url=url, feed_type=ftype)
-    feed_ids.append(result['id'])
+    feed_ids.append(result["id"])
     print(f"Added feed: {name} (ID: {result['id']})")
 
 # 2. Create bundles
 bundles_to_create = [
-    "AI Research", "Robotics", "Climate Tech",
-    "Biotechnology", "Cryptocurrency", "Space Exploration"
+    "AI Research",
+    "Robotics",
+    "Climate Tech",
+    "Biotechnology",
+    "Cryptocurrency",
+    "Space Exploration",
 ]
 bundle_ids = []
 for topic in bundles_to_create:
     bundle = create_bundle_from_topic(topic=topic)
-    bundle_ids.append(bundle['id'])
+    bundle_ids.append(bundle["id"])
     print(f"Created bundle: {bundle['name']} (ID: {bundle['id']})")
 
 # 3. Link first feed to first bundle
@@ -605,7 +605,7 @@ print(f"Distilled: {distill_result['items_distilled']} items")
 # 6. View results
 top = get_top_items(limit=5, hours=48)
 print(f"\nTop items: {top['count']}")
-for item in top['items']:
+for item in top["items"]:
     print(f"  [{item['urgency']}/10] {item['title']}")
 ```
 

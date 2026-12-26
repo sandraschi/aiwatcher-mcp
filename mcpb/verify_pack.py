@@ -99,13 +99,10 @@ def check_ast(entry_file: str) -> None:
         elif isinstance(node, ast.Assign):
             for t in node.targets:
                 bound |= _target_names(t)
-        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
-            bound |= _target_names(node.target)
-        elif isinstance(node, ast.NamedExpr):
-            bound |= _target_names(node.target)
-        elif isinstance(node, (ast.For, ast.AsyncFor)):
-            bound |= _target_names(node.target)
-        elif isinstance(node, ast.comprehension):
+        elif isinstance(
+            node,
+            (ast.AugAssign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension),
+        ):
             bound |= _target_names(node.target)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
@@ -135,7 +132,9 @@ def check_pollution(mcpb_dir: str) -> None:
         bad.extend(root.rglob(pattern))
     if bad:
         listing = "\n  ".join(str(p) for p in bad[:20])
-        raise SystemExit(f"FAIL pollution: {len(bad)} disallowed path(s) under {mcpb_dir}:\n  {listing}")
+        raise SystemExit(
+            f"FAIL pollution: {len(bad)} disallowed path(s) under {mcpb_dir}:\n  {listing}"
+        )
     print(f"OK pollution: {mcpb_dir} is clean")
 
 

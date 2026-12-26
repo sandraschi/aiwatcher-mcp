@@ -28,6 +28,7 @@ readly-mcp v0.2 calls exist (`/api/articles/list`, `/api/articles/extract`). Wat
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
+
 class Settings(BaseSettings):
     # ... existing fields ...
 
@@ -70,6 +71,7 @@ Replace global `READLY_FEED_ID` cache with per-magazine rows:
 
 ```python
 _FEED_CACHE: dict[str, int] = {}
+
 
 async def _get_or_create_readly_feed(magazine_name: str) -> int:
     """One feed row per magazine: name='Readly: {magazine_name}', feed_type='readly'."""
@@ -133,7 +135,9 @@ async def poll_readly_articles() -> int:
                     params={"name": magazine_name},
                 )
                 if nav.status_code != 200:
-                    log.warning("Readly: latest issue HTTP %s for '%s'", nav.status_code, magazine_name)
+                    log.warning(
+                        "Readly: latest issue HTTP %s for '%s'", nav.status_code, magazine_name
+                    )
                     continue
                 nav_body = nav.json()
                 if not nav_body.get("success"):
@@ -149,7 +153,9 @@ async def poll_readly_articles() -> int:
                     params={"max": max_articles},
                 )
                 if batch.status_code != 200:
-                    log.warning("Readly: read-all HTTP %s for '%s'", batch.status_code, magazine_name)
+                    log.warning(
+                        "Readly: read-all HTTP %s for '%s'", batch.status_code, magazine_name
+                    )
                     continue
                 data = batch.json()
                 if data.get("extraction_failed") or not data.get("articles"):
@@ -354,6 +360,7 @@ Wire `poll_readly_articles()` to use `_runtime_readly_watchlist` when set:
 ```python
 def _effective_readly_watchlist() -> list[str]:
     from aiwatcher_mcp.server import _runtime_readly_watchlist  # or move to config module
+
     cfg = get_settings()
     if _runtime_readly_watchlist is not None:
         return _runtime_readly_watchlist

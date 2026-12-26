@@ -126,7 +126,7 @@ Use the `add_feed` MCP tool or insert directly:
 ```python
 await db.execute(
     "INSERT OR IGNORE INTO feeds(name, url, feed_type) VALUES (?,?,?)",
-    ("Feed Name", "https://example.com/rss", "rss")
+    ("Feed Name", "https://example.com/rss", "rss"),
 )
 ```
 

@@ -14,7 +14,6 @@ os.environ.setdefault("MCP_TRANSPORT", "http")
 
 if __name__ == "__main__":
     import uvicorn
-
     from aiwatcher_mcp.api import app
 
     host = os.environ.get("AIWATCHER_HOST", "127.0.0.1")
