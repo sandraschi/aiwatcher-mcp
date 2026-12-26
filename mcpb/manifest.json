@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.2",
   "name": "aiwatcher-mcp",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "AI news ingestion, distillation, and alert system - FastMCP 3.2 fleet server",
   "author": { "name": "sandraschi" },
   "server": {

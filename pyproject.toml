@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aiwatcher-mcp"
-version = "0.1.6"
+version = "0.1.7"
 description = "AI news ingestion and distillation with alerts, digests, and topic bundles"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -51,6 +51,9 @@ packages = ["src/aiwatcher_mcp"]
 line-length = 100
 target-version = "py311"
 
+[tool.ruff.format]
+exclude = ["scripts/cua-smoke.py"]  # copied unchanged from the fleet template
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "T20"]
 ignore = ["E501"]
@@ -58,6 +61,7 @@ ignore = ["E501"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["T20"]
 "scripts/**" = ["T20"]
+"examples/**" = ["T20"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
