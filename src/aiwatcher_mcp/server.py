@@ -596,7 +596,7 @@ async def opencode_briefing(
     try:
         from pathlib import Path as _P
 
-        _inbox = _P(__file__).resolve().parents[2] / "data" / "inbox"
+        _inbox = _P(cfg.inbox_path)
         _digests = sorted(_inbox.glob("*session-scribe*.md"), reverse=True)
         if _digests:
             scribe_note = (

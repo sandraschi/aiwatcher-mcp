@@ -8,9 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from aiwatcher_mcp.config import _REPO_ROOT
+
 log = logging.getLogger(__name__)
 
-_DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "currentai"
+_DATA_DIR = _REPO_ROOT / "data" / "currentai"
 _SNAPSHOTS_DIR = _DATA_DIR / "snapshots"
 _LATEST_POINTER = _DATA_DIR / "latest.json"
 

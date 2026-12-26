@@ -19,6 +19,7 @@ from starlette.types import ASGIApp
 from aiwatcher_mcp.api_auth import ApiKeyMiddleware
 from aiwatcher_mcp.config import get_settings
 from aiwatcher_mcp.fleet import discover_fleet_from_docs
+from aiwatcher_mcp.request_log import setup_request_log
 from aiwatcher_mcp.server import mcp
 
 log = logging.getLogger(__name__)
@@ -1648,6 +1649,7 @@ _app = FastAPI(
     description="AI news ingestion, distillation, and alert system - REST API",
 )
 
+setup_request_log(_app)
 _app.add_middleware(
     CORSMiddleware,
     allow_origins=[

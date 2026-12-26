@@ -10,27 +10,25 @@ base = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).r
 if str(base / "src") not in sys.path:
     sys.path.insert(0, str(base / "src"))
 
-os.environ.setdefault("MCP_TRANSPORT", "http")
-
 if __name__ == "__main__":
-    import uvicorn
-
-    from aiwatcher_mcp.api import app
-
-    # native/src/backend.rs sets AIWATCHER_MCP_HOST/_PORT (ENV_HOST/ENV_PORT) when
-    # spawning the Tauri sidecar — those names must come first, not the bare
-    # AIWATCHER_HOST/_PORT this previously only checked. Dormant today only because
-    # BACKEND_PORT in backend.rs and the "10946" default below happen to agree;
-    # found while verifying data persistence for BUG-046.
-    host = os.environ.get("AIWATCHER_MCP_HOST", os.environ.get("AIWATCHER_HOST", "127.0.0.1"))
-    port = int(
-        os.environ.get(
-            "AIWATCHER_MCP_PORT",
-            os.environ.get("AIWATCHER_PORT", os.environ.get("MCP_PORT", "10946")),
-        )
+    # The desktop shell passes AIWATCHER_MCP_HOST/_PORT. Without them the installed app uses its
+    # own port, never 10946 of a development server or service.
+    port = (
+        os.environ.get("AIWATCHER_MCP_PORT")
+        or os.environ.get("AIWATCHER_PORT")
+        or os.environ.get("MCP_PORT")
+        or "11340"
     )
-    log_level = os.environ.get("AIWATCHER_LOG_LEVEL", "info")
-    uvicorn.run(app, host=host, port=port, log_level=log_level)
+    os.environ["BACKEND_PORT"] = os.environ["MCP_PORT"] = port
+    os.environ["AIWATCHER_HOST"] = (
+        os.environ.get("AIWATCHER_MCP_HOST") or os.environ.get("AIWATCHER_HOST") or "127.0.0.1"
+    )
+
+    if "--stdio" in sys.argv or os.environ.get("MCP_TRANSPORT", "").lower() == "stdio":
+        from aiwatcher_mcp.server import main
+    else:
+        from aiwatcher_mcp.api import run as main
+    main()
 
 
 # PyInstaller lazy-import traps (fleet Tauri protocol)

@@ -27,7 +27,7 @@ def env_route_requires_auth(request: Request) -> bool:
 def _is_public_path(path: str, method: str) -> bool:
     if method == "OPTIONS":
         return True
-    if path in ("/health", "/api/health", "/metrics"):
+    if path in ("/health", "/api/health", "/metrics", "/api/v1/request-log"):
         return True
     return path == "/mcp" or path.startswith("/mcp/")
 

@@ -10,9 +10,12 @@ from pathlib import Path
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from aiwatcher_mcp.app_data import app_root
+
 # Relative paths resolve against the repo root, never the CWD: Claude Desktop
 # spawns stdio servers with cwd=C:\Windows\System32 (BUG-063).
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+# The installed app uses its folder in %LOCALAPPDATA% instead.
+_REPO_ROOT = app_root()
 # The .env both read here and written by the settings API routes. Module-level so
 # get_settings() and tests see the same (patchable) location.
 ENV_FILE = _REPO_ROOT / ".env"
@@ -27,7 +30,7 @@ class Settings(BaseSettings):
 
     # --- Server identity ---
     server_name: str = "aiwatcher-mcp"
-    server_version: str = "0.1.6"
+    server_version: str = "0.1.7"
     backend_port: int = Field(default=10946, alias="BACKEND_PORT")
     frontend_port: int = Field(default=10947, alias="FRONTEND_PORT")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
@@ -372,11 +375,10 @@ class Settings(BaseSettings):
         raw = Path(self.interests_json_path)
         if raw.is_absolute():
             return raw
-        repo_root = Path(__file__).resolve().parents[2]
-        for candidate in (repo_root / raw, Path.cwd() / raw):
+        for candidate in (_REPO_ROOT / raw, Path.cwd() / raw):
             if candidate.exists():
                 return candidate
-        return repo_root / raw
+        return _REPO_ROOT / raw
 
 
 _settings: Settings | None = None

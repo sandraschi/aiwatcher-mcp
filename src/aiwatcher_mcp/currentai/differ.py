@@ -161,9 +161,10 @@ def check_dependency_risk(
             layer_open_counts[layer] = layer_open_counts.get(layer, 0) + 1
 
     import json
-    from pathlib import Path
 
-    _wl_path = Path(__file__).resolve().parents[3] / "data" / "currentai" / "watchlist.json"
+    from aiwatcher_mcp.config import _REPO_ROOT
+
+    _wl_path = _REPO_ROOT / "data" / "currentai" / "watchlist.json"
     _watchlist: list[str] = []
     if _wl_path.exists():
         _watchlist = json.loads(_wl_path.read_text()).get("entries", [])
