@@ -6,37 +6,24 @@
     "aiwatcher-mcp-native",
     "aiwatcher-mcp-backend"
   ],
-  "backend_port": 10946,
-  "health_path": "/api/v1/health",
+  "backend_port": 11340,
+  "health_path": "/api/health",
   "diagnostics_path": "/api/v1/diagnostics",
-  "feature_smoke_path": "/api/v1/diagnostics",
+  "feature_smoke_path": "/api/capabilities",
   "window_title_re": "AIWatcher MCP",
   "nsis_glob": "native/target/release/bundle/nsis/AIWatcher MCP_*_x64-setup.exe",
   "uninstall_registry_filter": "*AIWatcher MCP*",
-  "nav_routes": [
-    [
-      "Dashboard",
-      "Dashboard"
-    ],
-    [
-      "News Feed",
-      "News Feed"
-    ],
-    [
-      "Sources",
-      "Sources"
-    ],
-    [
-      "Chat",
-      "Chat"
-    ],
-    [
-      "Settings",
-      "Settings"
-    ],
-    [
-      "Help",
-      "Help"
-    ]
+  "bridge_ok_text": "Backend connected",
+  "nav_must_include": [
+    "Dashboard",
+    "News Feed",
+    "Bundles",
+    "Sources",
+    "Chat",
+    "Digest",
+    "Tools",
+    "Docs",
+    "Settings",
+    "Logs"
   ]
 }
