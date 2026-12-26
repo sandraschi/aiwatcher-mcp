@@ -12,6 +12,9 @@ This release also contains the changes in the sections 2026-07-29 to 2026-12-07 
 - `GET /api/v1/request-log`: method, path and status of recent requests, used by the installer test.
 
 ### Fixed
+- Removed the author's email address, email-mcp login and Discord channel as built-in defaults. Set `EMAIL_RECIPIENTS`,
+  `EMAIL_MCP_USER`, `EMAIL_MCP_PASSWORD` and `SURGE_DISCORD_CHANNEL_ID` in `.env` if you use them.
+- The desktop app did not start on a PC without the Microsoft Visual C++ runtime. The runtime is now built in.
 - The database and settings of the desktop app are now in
   `%LOCALAPPDATA%\com.sandraschi.aiwatcher-mcp`, and the database of an installed 0.1.0 is copied there on the
   first start.
@@ -162,7 +165,7 @@ This release also contains the changes in the sections 2026-07-29 to 2026-12-07 
 ### Changed
 - **Local LLM stack**: llama.cpp lane (`:11435` -> `:11439`) retired; Ollama (`11434`) is the single engine. `LLM_PROVIDER=ollama`, `LLM_BASE_URL=http://127.0.0.1:11434/v1`, `DISTILLATION_MODEL=muse-glimmer-131k:latest` (multimodal 30B, vision projector, 131K ctx).
 - `DISTILLATION_INTERVAL_HOURS` default 2 -> 4 (muse 30B flash pass is heavier).
-- Default recipients set to `sandraschipal@hotmail.com,stephanschipal@hotmail.com`.
+- Default recipients set to two personal addresses (removed again in the 0.1.7 release of 2026-12-26).
 - Ollama model store migrated to `N:\AI\ollama\models` (`OLLAMA_MODELS`).
 
 ## [0.1.7] - 2026-07-29

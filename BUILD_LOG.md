@@ -2,6 +2,9 @@
 
 ## 2026-06-25 — SOTA gap fixes
 
+The first installer would not start on a clean Windows: the window needed VCRUNTIME140.dll (fleet BUG-139).
+Fixed with `native/.cargo/config.toml`; `build.ps1` checks the exe.
+
 | Check | Status | Notes |
 |-------|--------|-------|
 | `.env.example` bundling | Fixed | `build.ps1` now copies `.env.example` (not `.env`) to resources |
