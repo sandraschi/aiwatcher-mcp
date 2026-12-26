@@ -124,7 +124,7 @@ export default function ChatPage() {
       try {
         const params = new URLSearchParams({ provider });
         if (url) params.set("base_url", url);
-        const r = await fetch(`/api/llm/models?${params}`);
+        const r = await apiFetch(`/api/llm/models?${params}`);
         if (r.ok) {
           const d = await r.json();
           setModels(d.models || []);

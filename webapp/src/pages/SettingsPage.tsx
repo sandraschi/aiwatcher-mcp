@@ -197,7 +197,7 @@ export function SettingsPage() {
       if (baseUrl) params.set("base_url", baseUrl);
       if (key) params.set("key", key);
       try {
-        const r = await fetch(`/api/llm/models?${params}`);
+        const r = await apiFetch(`/api/llm/models?${params}`);
         if (r.ok) {
           const d = await r.json();
           setLlmModels(d.models || []);

@@ -7,7 +7,9 @@ function isTauri(): boolean {
   return w.__TAURI__ !== undefined || w.__TAURI_INTERNALS__ !== undefined;
 }
 
-const API_BASE = isTauri() ? "http://127.0.0.1:10946" : "";
+// native/build.ps1 builds the installed app's own backend address in.
+export const API_BASE: string =
+  import.meta.env.VITE_API_BASE ?? (isTauri() ? "http://127.0.0.1:10946" : "");
 
 export function apiFetch(
   path: string,

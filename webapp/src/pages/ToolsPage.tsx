@@ -52,7 +52,7 @@ export function ToolsPage() {
         throw new Error(
           "No safe preview endpoint for this tool — use the Dashboard or MCP client.",
         );
-      const r = await fetch(endpoint.path, { method: endpoint.method });
+      const r = await apiFetch(endpoint.path, { method: endpoint.method });
       return r.json();
     },
     onSuccess: (data, tool) => {

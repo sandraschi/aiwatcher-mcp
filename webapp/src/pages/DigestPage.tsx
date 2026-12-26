@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useState } from "react";
-import { apiFetch } from "../utils/api";
+import { API_BASE, apiFetch } from "../utils/api";
 
 interface DigestMeta {
   id: number;
@@ -287,7 +287,7 @@ export function DigestPage() {
                 Digest Subject
               </span>
               <a
-                href={`/api/digest/html?hours=${hours}`}
+                href={`${API_BASE}/api/digest/html?hours=${hours}`}
                 target="_blank"
                 className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
                 rel="noreferrer"
