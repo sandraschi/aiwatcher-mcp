@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +98,7 @@ async def _recover_ollama(model: str, ollama_host: str = "http://localhost:11434
                 model,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
             if proc.returncode != 0:

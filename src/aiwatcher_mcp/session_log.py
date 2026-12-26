@@ -59,6 +59,7 @@ def log_digest_published(subject: str, item_count: int, hub_published: bool) -> 
             capture_output=True,
             timeout=15,
             check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception:
         logger.debug("session-log append failed (non-fatal)", exc_info=True)

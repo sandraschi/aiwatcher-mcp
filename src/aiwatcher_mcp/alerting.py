@@ -117,6 +117,7 @@ async def fire_speechops_tts(text: str) -> bool:
 async def _windows_tts_fallback(text: str) -> bool:
     """PowerShell SAPI5 as last-resort wake-up."""
     import asyncio
+    import subprocess
 
     safe = text.replace('"', "'").replace("`", "'")
     cmd = f'Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Speak("{safe}")'
@@ -128,6 +129,7 @@ async def _windows_tts_fallback(text: str) -> bool:
             cmd,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         await asyncio.wait_for(proc.wait(), timeout=30)
         return True
