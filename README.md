@@ -11,7 +11,14 @@
 
 > 📖 **[Installation Guide](INSTALL.md)** — quick start, manual setup, and troubleshooting
 
-## Install (Claude Desktop)
+## Install
+
+**Desktop app (Windows):** download `aiwatcher-mcp-0.1.7-setup.exe` from the [latest release](https://github.com/sandraschi/aiwatcher-mcp/releases/latest) and run it.
+The installer is not signed, so Windows SmartScreen warns about it: choose **More info > Run anyway**. The app brings its
+own backend (port 11340), so Python is not needed. Scoring and digests need a language model: Ollama or LM Studio on your
+PC, or an API key for a cloud provider. The database of an installed 0.1.0 is taken over.
+
+### Claude Desktop
 
 One-liner — downloads and installs the latest `.mcpb` bundle + `install.ps1`
 from the [latest release](https://github.com/sandraschi/aiwatcher-mcp/releases/latest):
@@ -125,32 +132,20 @@ Create ad-hoc bundles via webapp wizard or MCP `create_bundle_from_topic`; use *
 
 ## Quick Start
 
-```powershell
-git clone https://github.com/sandraschi/aiwatcher-mcp
-cd aiwatcher-mcp
-just
-```
-
-This opens an interactive dashboard showing all available commands. Run `just install` to install dependencies, then `just start` (or `just backend` / `just frontend` separately).
+1. Install the desktop app as described in [Install](#install) and start **AIWatcher MCP**.
+2. Open **Settings** and choose the language model provider.
+3. Press **Poll** on the Dashboard, or wait for the next scheduled poll (every 30 minutes).
 
 ### Manual Setup
 
-If you don't have `just` installed:
-
-```powershell
-git clone https://github.com/sandraschi/aiwatcher-mcp
-cd aiwatcher-mcp
-copy .env.example .env
-# Edit .env and set ANTHROPIC_API_KEY
-.\start.ps1
-```
+To run from a checkout instead, see [Run from source](docs/DEVELOPMENT.md#run-from-source).
 
 ### Startup Options (`start.ps1`)
 
 - **`-Headless`** — re-launch in a hidden window (see script header).
 - **`-BackendOnly`** — Python API only (no Vite); skips frontend `npm install`.
 - **`-NoBrowser`** — do not open the browser when the frontend is ready.
-- **`SKIP_SYNC=1`** — skip `uv sync` (useful when another process holds the venv).
+- **`SKIP_SYNC=1`** - skip the dependency install (useful when another process holds the venv).
 
 `start.ps1` uses **`uv`** for Python deps and resolves **`npm.cmd`** next to **`node.exe`** so installs work with nvm/scoop-style shims.
 
@@ -225,15 +220,7 @@ just e2e           # Playwright — starts backend :10946 + Vite :10947, runs we
 
 Test layout: `tests/conftest.py` (session temp SQLite), `tests/test_bundle_presets.py` (fleet presets), `tests/test_api.py` (REST). Mark slow tests with `@pytest.mark.slow` (excluded from CI).
 
-First-time e2e setup (from repo root):
-
-```powershell
-uv sync
-Set-Location webapp
-npm install
-npx playwright install chromium
-npm run test:e2e
-```
+First-time e2e setup: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#first-time-e2e-setup).
 
 Fleet-wide UI audit (optional, `mcp-central-docs` script): `just e2e-fleet-audit`.
 
@@ -266,4 +253,4 @@ Extra tools may appear when **`MCP_BRIDGE_URLS`** is set (proxied remote tools).
 
 ---
 
-*Fleet server — Sandra Schipal · **aiwatcher-mcp** `0.1.6` (see `pyproject.toml` / `_version.py`)*
+*Fleet server - Sandra Schipal · **aiwatcher-mcp** `0.1.7` (see `pyproject.toml` / `_version.py`)*

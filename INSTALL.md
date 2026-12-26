@@ -1,5 +1,17 @@
 # Installation
 
+## Desktop app for Windows
+
+1. Download `aiwatcher-mcp-0.1.7-setup.exe` from [Releases](https://github.com/sandraschi/aiwatcher-mcp/releases/latest) and run it. It installs for the current user,
+   without administrator rights.
+2. The installer is not signed. If SmartScreen stops it, choose **More info > Run anyway**.
+
+The app uses its own backend port 11340. Its database and `.env` are in
+`%LOCALAPPDATA%\com.sandraschi.aiwatcher-mcp`. On its first start it copies the database of version 0.1.0 from
+`%LOCALAPPDATA%\AIWatcher MCP\data`; the old file stays where it is.
+
+The rest of this page is about running from source.
+
 ## 🚀 Quick Start (recommended)
 
 ```powershell

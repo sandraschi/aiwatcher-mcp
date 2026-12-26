@@ -3,9 +3,26 @@
 
 All notable changes to aiwatcher-mcp are documented here.
 
-## [Unreleased] - 2026-12-25 (service hang during feed polls)
+## [0.1.7] - 2026-12-26
+
+This release also contains the changes in the sections 2026-07-29 to 2026-12-07 below. The June sections named
+0.1.7 and 0.1.8 were already part of the v0.1.6 release.
+
+### Added
+- `GET /api/v1/request-log`: method, path and status of recent requests, used by the installer test.
 
 ### Fixed
+- The database and settings of the desktop app are now in
+  `%LOCALAPPDATA%\com.sandraschi.aiwatcher-mcp`, and the database of an installed 0.1.0 is copied there on the
+  first start.
+- The desktop app uses its own port 11340 instead of 10946. It used to show the data of a development server or service
+  on that port.
+- In the desktop app the model lists in Chat and Settings, the preview on the Tools page and the HTML digest link did
+  not reach the backend.
+- The packaged backend can run over stdio, and it has the help texts and the Prefab card files.
+- Speech and model download helpers no longer open a console window.
+
+### Fixed on 2026-12-25
 - Closing the desktop app left its backend server running, and the next start used that old server, also after
   an update (fleet BUG-136). The app now stops the whole backend on exit, and at startup removes a server that an
   earlier run left behind. Dev servers and services on the port are not touched.
@@ -19,7 +36,7 @@ All notable changes to aiwatcher-mcp are documented here.
   duplicates is unchanged. Feed requests also share one TLS context, because building one
   per feed blocked the loop for about 0.4 s each.
 
-## [Unreleased] - 2026-12-07 (silence detector, HF drop fast path, robofang fix)
+## [0.1.7] - 2026-12-07 (silence detector, HF drop fast path, robofang fix)
 
 ### Added
 - **Silence detector** (`silence.py`): per-feed output check. `SOURCE_NEVER_PRODUCED`
@@ -84,7 +101,7 @@ All notable changes to aiwatcher-mcp are documented here.
   and disabled (tooltip "Nothing to export yet") while the chat is empty.
 
 
-## [Unreleased] — 2026-10-07
+## [0.1.7] - 2026-10-07
 
 ### Fixed (assfix pass, SOTA audit 2026-10-07)
 - **Packed-bundle manifest was uninstallable** (`mcpb/manifest.json`): replaced
@@ -120,12 +137,12 @@ All notable changes to aiwatcher-mcp are documented here.
   NSIS `mcp-clients.nsh` registration page, bun migration. See
   `docs/assess-reports/2026-10-07.md`.
 
-## [Unreleased] — 2026-08-24
+## [0.1.7] - 2026-08-24
 
 ### Added
 - **Obscura Stealth Rendering Fallback**: `_fetch_feed_content()` now catches HTTP 403, 429, and 503 status blocks during RSS/Atom feed polling and automatically retries using Obscura's Chrome 145 TLS stealth engine (`_fetch_with_obscura`).
 
-## [Unreleased] — 2026-08-15
+## [0.1.7] - 2026-08-15
 
 ### Fixed
 - **Daily digest email delivery** - digest was generated daily but never delivered (`sent_at` null on every row):
@@ -145,13 +162,13 @@ All notable changes to aiwatcher-mcp are documented here.
 - Default recipients set to `sandraschipal@hotmail.com,stephanschipal@hotmail.com`.
 - Ollama model store migrated to `N:\AI\ollama\models` (`OLLAMA_MODELS`).
 
-## [Unreleased] — 2026-07-29
+## [0.1.7] - 2026-07-29
 
 ### Added
 - `web_search` tool — search web via OpenSERP for live context during distillation
 - `OPENSERP_URL` config (default `http://127.0.0.1:7000`)
 
-## [Unreleased] — 2026-07-05
+## [0.1.6] - 2026-07-05
 
 ### Added
 - **Current AI Stack Gap Map integration** — `currentai` portmanteau tool

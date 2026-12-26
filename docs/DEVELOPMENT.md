@@ -17,6 +17,50 @@ just serve       # full stack via start.ps1 (backend :10946, frontend :10947)
 Or per-lane: `just backend` (Starlette debug), `just frontend` (Vite),
 `just mcp` (stdio server for Claude Desktop testing).
 
+## Run from source
+
+```powershell
+git clone https://github.com/sandraschi/aiwatcher-mcp
+cd aiwatcher-mcp
+just
+```
+
+This opens an interactive dashboard showing all available commands. Run `just install` to install dependencies, then
+`just start` (or `just backend` / `just frontend` separately).
+
+If you don't have `just` installed:
+
+```powershell
+git clone https://github.com/sandraschi/aiwatcher-mcp
+cd aiwatcher-mcp
+copy .env.example .env
+# Edit .env and set ANTHROPIC_API_KEY
+.\start.ps1
+```
+
+## Installer
+
+```powershell
+just build-native     # dist/aiwatcher-mcp-<version>-setup.exe
+just cua-nsis-test    # installs, tests and removes the installer; needs the screen
+```
+
+The installed app uses backend port 11340 (`BACKEND_PORT` in `native/src/backend.rs`, `$OperatorPort` in
+`native/build.ps1`, the CSP in `native/tauri.conf.json`, `scripts/cua-nsis-config.json`). Change all four together.
+Its database and `.env` are in `%LOCALAPPDATA%\com.sandraschi.aiwatcher-mcp` (`src/aiwatcher_mcp/app_data.py`).
+
+## First-time e2e setup
+
+From the repo root:
+
+```powershell
+uv sync
+Set-Location webapp
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
 ## Gates (run before every commit)
 
 ```powershell

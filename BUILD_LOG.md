@@ -31,3 +31,15 @@ Known, NOT fixed (needs a claimed port via fleet-gate/claim_ports.py): operator 
 violating the side-by-side rule. Mitigated by the responsive-holder attach in `spawn_backend`.
 Harmless build noise: spec lists nonexistent hidden imports `aiwatcher_mcp.app/main/tools` (PyInstaller ERROR lines, build still passes);
 `src-tauri/` is a duplicate of `native/` (justfile builds `native/`). Not run: CUA NSIS smoke test, installed-app verify (sec M).
+
+## 2026-12-26 - 0.1.7
+
+| Problem | Fix |
+|---------|-----|
+| Data in the temporary folder of the onefile exe (BUG-046) | `%LOCALAPPDATA%\com.sandraschi.aiwatcher-mcp`, 0.1.0 database copied on first start |
+| Installed app shared port 10946 with the dev service (open since 2026-10-06) | Own port 11340; it reports a taken port instead of killing by image name |
+| Smoke test used port 11999 and only checked that the exe was alive after 5 s | Free port, own LOCALAPPDATA, waits for 200 from `/api/health` and `/api/capabilities`, checks the database location |
+| Four requests in the web app bypassed the backend address | `apiFetch` / `API_BASE` |
+| Hidden imports of modules that do not exist | Removed from the spec |
+
+The smoke test runs with `AIWATCHER_E2E=1`: a normal start may make Ollama download a missing model.
