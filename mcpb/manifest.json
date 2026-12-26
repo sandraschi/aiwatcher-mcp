@@ -22,8 +22,9 @@
     "ANTHROPIC_API_KEY": {
       "type": "string",
       "title": "Anthropic API Key",
-      "description": "Anthropic API key for Claude distillation and digest generation",
-      "required": true
+      "description": "Optional. Only for scoring and digests with Claude; the default is a local model (Ollama or LM Studio)",
+      "required": false,
+      "default": ""
     },
     "ALERT_THRESHOLD": {
       "type": "string",

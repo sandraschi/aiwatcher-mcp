@@ -22,6 +22,7 @@ This release also contains the changes in the sections 2026-07-29 to 2026-12-07 
 - The packaged backend can run over stdio, and it has the help texts and the Prefab card files.
 - The server answers right after the start. It used to wait for the language model check, which can include a model
   download of up to five minutes.
+- Claude Desktop no longer insists on an Anthropic API key when you install the bundle; it is only needed for Claude.
 - Speech and model download helpers no longer open a console window.
 
 ### Fixed on 2026-12-25
