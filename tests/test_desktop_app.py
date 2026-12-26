@@ -65,6 +65,25 @@ def test_installed_app_keeps_the_old_database(
     old.close()
 
 
+async def test_startup_does_not_wait_for_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from aiwatcher_mcp import api, scheduler
+
+    async def download_forever() -> None:
+        await asyncio.Event().wait()
+
+    router = SimpleNamespace(lifespan_context=lambda _app: nullcontext())
+    monkeypatch.setattr(api, "_mcp_http_app", SimpleNamespace(router=router))
+    monkeypatch.setattr(scheduler, "validate_distillation_model", download_forever)
+    monkeypatch.setattr(scheduler, "start_scheduler", lambda: None)
+    monkeypatch.setattr(scheduler, "stop_scheduler", lambda: None)
+    async with asyncio.timeout(30), api.lifespan(None):
+        pass
+
+
 def test_source_checkout_uses_the_repo_root() -> None:
     from aiwatcher_mcp.app_data import app_root
 

@@ -20,6 +20,8 @@ This release also contains the changes in the sections 2026-07-29 to 2026-12-07 
 - In the desktop app the model lists in Chat and Settings, the preview on the Tools page and the HTML digest link did
   not reach the backend.
 - The packaged backend can run over stdio, and it has the help texts and the Prefab card files.
+- The server answers right after the start. It used to wait for the language model check, which can include a model
+  download of up to five minutes.
 - Speech and model download helpers no longer open a console window.
 
 ### Fixed on 2026-12-25

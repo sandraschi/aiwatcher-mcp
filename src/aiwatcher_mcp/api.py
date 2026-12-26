@@ -5,6 +5,7 @@ Mounts FastMCP at /mcp, exposes /api/* for the React webapp.
 
 from __future__ import annotations
 
+import asyncio
 import json as _j
 import logging
 from contextlib import asynccontextmanager
@@ -93,10 +94,13 @@ async def lifespan(app):
             stats["active_feeds"],
             stats["total_items"],
         )
-        if not cfg.e2e_mode:
-            await validate_distillation_model()
+        # In the background: it can download a model for minutes, and no request is answered
+        # before this function yields.
+        llm_check = None if cfg.e2e_mode else asyncio.create_task(validate_distillation_model())
         start_scheduler()
         yield
+        if llm_check:
+            llm_check.cancel()
         stop_scheduler()
         log.info("aiwatcher-mcp backend shutdown")
 
