@@ -171,12 +171,9 @@ class Settings(BaseSettings):
     surge_hub_url: str = Field(default="http://127.0.0.1:10857", alias="SURGE_HUB_URL")
     surge_hub_token: str = Field(default="", alias="SURGE_HUB_TOKEN")
     surge_to_entity: str = Field(default="fritz", alias="SURGE_TO_ENTITY")
-    # Fleet events of importance also fan out to the sandrafleetbot alerts
-    # channel (Fleet category, created 2026-08-15; see
-    # mcp-central-docs/projects/sandrafleetbot). Override via env.
-    surge_discord_channel_id: str = Field(
-        default="1538243284554743861", alias="SURGE_DISCORD_CHANNEL_ID"
-    )
+    # Fleet events of importance can also go to a Discord alerts
+    # channel. Empty: no Discord post. Set the channel ID in .env.
+    surge_discord_channel_id: str = Field(default="", alias="SURGE_DISCORD_CHANNEL_ID")
 
     # --- Speechops integration ---
     speechops_backend_url: str = Field(
@@ -223,13 +220,13 @@ class Settings(BaseSettings):
 
     # --- Email delivery (via email-mcp or SMTP) ---
     email_enabled: bool = Field(default=False, alias="EMAIL_ENABLED")
-    email_recipients: str = Field(default="sandraschipal@hotmail.com", alias="EMAIL_RECIPIENTS")
+    email_recipients: str = Field(default="", alias="EMAIL_RECIPIENTS")
     email_subject_prefix: str = Field(default="[AIWatcher]", alias="EMAIL_SUBJECT_PREFIX")
     # email-mcp backend URL (optional; falls back to SMTP)
     email_mcp_url: str = Field(default="", alias="EMAIL_MCP_URL")
-    # email-mcp web API HTTP Basic auth (defaults match email-mcp auth.py defaults)
-    email_mcp_user: str = Field(default="sandra", alias="EMAIL_MCP_USER")
-    email_mcp_password: str = Field(default="vienna2026", alias="EMAIL_MCP_PASSWORD")
+    # email-mcp web API HTTP Basic auth (no defaults: set both in .env)
+    email_mcp_user: str = Field(default="", alias="EMAIL_MCP_USER")
+    email_mcp_password: str = Field(default="", alias="EMAIL_MCP_PASSWORD")
 
     # --- Discord digest posting (via discord-mcp REST) ---
     discord_mcp_url: str = Field(default="", alias="DISCORD_MCP_URL")

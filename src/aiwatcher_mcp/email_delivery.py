@@ -25,6 +25,9 @@ async def send_digest(digest: dict[str, Any]) -> bool:
         return False
 
     recipients = [r.strip() for r in cfg.email_recipients.split(",") if r.strip()]
+    if not recipients:
+        log.warning("EMAIL_RECIPIENTS is empty - skipping digest send")
+        return False
     subject = f"{cfg.email_subject_prefix} {digest.get('subject', 'Daily Digest')}"
 
     success = False

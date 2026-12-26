@@ -182,7 +182,7 @@ To run from a checkout instead, see [Run from source](docs/DEVELOPMENT.md#run-fr
 | SILENCE_IGNORE_FEEDS | (empty) | Feed names exempt from silence alerts |
 | ROBOFANG_ENABLED | true | Push breaking alerts to robofang |
 | EMAIL_ENABLED | false | Send digest to recipients via email-mcp |
-| EMAIL_RECIPIENTS | sandraschipal@hotmail.com,stephanschipal@hotmail.com | Comma-separated digest recipients (configurable) |
+| EMAIL_RECIPIENTS | (empty) | Comma-separated digest recipients; empty sends no email |
 | EMAIL_MCP_URL | http://127.0.0.1:10813 | email-mcp backend REST (/api/send, Basic auth EMAIL_MCP_USER/EMAIL_MCP_PASSWORD) |
 | DISCORD_MCP_URL / DISCORD_DIGEST_CHANNEL_ID | - | Opt-in: post digest summary to a Discord channel via discord-mcp REST |
 | INTEL_REPORTS_HUB_URL / _USER / _PASS | http://127.0.0.1:11027 / fleet / intel | Publish digest to Intel Reports Hub (Basic auth) |
