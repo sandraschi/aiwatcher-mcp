@@ -3,13 +3,22 @@ site_pkgs = os.path.abspath(".venv/Lib/site-packages")
 if site_pkgs not in sys.path:
     sys.path.insert(0, site_pkgs)
 
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 pkg_name = "aiwatcher_mcp"
 
-datas = [(f"src/aiwatcher_mcp", "aiwatcher_mcp")]
+datas = [
+    ("src/aiwatcher_mcp", "aiwatcher_mcp"),
+    # Read by the help topics
+    ("docs/FLEET_PIPELINE.md", "docs"),
+    ("docs/IDE_HOST_SIGNAL_BUNDLE.md", "docs"),
+]
+datas += collect_data_files("prefab_ui")
 for pkg in (
     "fastmcp",
+    "mcp",
+    "prefab-ui",
+    "email-validator",
     "fastapi",
     "uvicorn",
     "pydantic",
@@ -35,9 +44,6 @@ hiddenimports = [
     "uvicorn.lifespan.on",
     "aiwatcher_mcp.server",
     "aiwatcher_mcp.api",
-    "aiwatcher_mcp.app",
-    "aiwatcher_mcp.main",
-    "aiwatcher_mcp.tools",
     # FastMCP chain + 3.4+ JWT + frozen-mcp bootstrap (TAURI_PRODUCTION_PITFALLS sec E)
     "cachetools",
     "joserfc",
@@ -49,6 +55,7 @@ try:
     from PyInstaller.utils.hooks import collect_submodules
 
     hiddenimports += collect_submodules("key_value")
+    hiddenimports += collect_submodules("aiwatcher_mcp")
 except Exception:
     pass
 

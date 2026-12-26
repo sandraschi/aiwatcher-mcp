@@ -1,6 +1,6 @@
 [package]
 name = "aiwatcher-mcp-native"
-version = "0.1.0"
+version = "0.1.7"
 description = "Tauri desktop shell for aiwatcher-mcp operator UI"
 edition = "2021"
 

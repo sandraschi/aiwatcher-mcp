@@ -1,4 +1,6 @@
 $ErrorActionPreference = "Stop"
+# The installed app's own backend port (WEBAPP_PORTS.md). Same value as BACKEND_PORT in src/backend.rs.
+$OperatorPort = 11340
 $Root = Split-Path -Parent $PSScriptRoot
 $RepoName = Split-Path -Leaf $Root
 $Triple = "x86_64-pc-windows-msvc"
@@ -15,7 +17,8 @@ foreach ($dir in $frontendDirs) {
     if (Test-Path "$frontend\package.json") {
         Write-Host "-> [1/4] Building frontend ($dir)..." -ForegroundColor Yellow
         Push-Location $frontend
-        npm install --silent 2>$null
+        npm ci --silent
+        if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
 
         Write-Host "  tsc --noEmit..." -ForegroundColor Gray
         $tscOut = npx tsc --noEmit 2>&1
@@ -26,6 +29,8 @@ foreach ($dir in $frontendDirs) {
             throw "TypeScript compilation failed - fix all errors before building NSIS installer"
         }
 
+        # The window has no dev proxy, so the backend address is built in.
+        $env:VITE_API_BASE = "http://127.0.0.1:$OperatorPort"
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
         Pop-Location
@@ -89,23 +94,48 @@ if (Test-Path $envExample) {
     Copy-Item $envExample "$ResourceDir\.env.example" -Force
     Write-Host "  Bundled .env.example OK" -ForegroundColor Green
 } else {
-    Write-Host "  WARNING: .env.example not found at repo root" -ForegroundColor DarkYellow
+    throw ".env.example not found at $envExample"
 }
 
-Write-Host "  Smoke-testing frozen binary..." -ForegroundColor Yellow
-$testPort = 11999
-$oldPort = $env:AIWATCHER_PORT; $oldMCPPort = $env:AIWATCHER_MCP_PORT; $oldHost = $env:AIWATCHER_HOST
-$env:AIWATCHER_PORT = "$testPort"; $env:AIWATCHER_HOST = "127.0.0.1"
-$testProc = Start-Process -FilePath $src -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log"
-Start-Sleep -Seconds 5
-$env:AIWATCHER_PORT = $oldPort; $env:AIWATCHER_MCP_PORT = $oldMCPPort; $env:AIWATCHER_HOST = $oldHost
-if ($testProc.HasExited) {
-    $crash = Get-Content "$Root\dist\pyi-crash.log" -Raw
-    throw "Frozen binary crashed on launch (exit $($testProc.ExitCode)):`n$crash"
+$probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$probe.Start(); $testPort = $probe.LocalEndpoint.Port; $probe.Stop()
+Write-Host "  Smoke-testing frozen binary on port $testPort..." -ForegroundColor Yellow
+$smokeLog = "$Root\dist\smoke-stderr.log"
+# Its own LOCALAPPDATA, so the test never reads or writes the data of an installed copy.
+# AIWATCHER_E2E: no feed polling and no model download by the test.
+$smokeData = Join-Path $env:TEMP "$RepoName-smoke-$testPort"
+New-Item -ItemType Directory -Force -Path $smokeData | Out-Null
+$oldLocal = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = $smokeData; $env:AIWATCHER_MCP_PORT = "$testPort"; $env:AIWATCHER_E2E = "1"
+try {
+    $testProc = Start-Process -FilePath $src -WindowStyle Hidden -PassThru -RedirectStandardError $smokeLog
+} finally {
+    $env:LOCALAPPDATA = $oldLocal
+    Remove-Item Env:\AIWATCHER_MCP_PORT, Env:\AIWATCHER_E2E
 }
-$testProc.Kill(); $testProc.Dispose()
-Remove-Item "$Root\dist\pyi-crash.log" -Force -ErrorAction SilentlyContinue
-Write-Host "  Frozen binary smoke test PASSED" -ForegroundColor Green
+$passed = @()
+try {
+    foreach ($path in @("/api/health", "/api/capabilities")) {
+        for ($i = 0; $i -lt 120 -and -not $testProc.HasExited; $i++) {
+            try {
+                $r = Invoke-WebRequest "http://127.0.0.1:$testPort$path" -UseBasicParsing -TimeoutSec 10
+                if ($r.StatusCode -eq 200) { $null = $r.Content | ConvertFrom-Json; $passed += $path; break }
+            } catch { Start-Sleep -Milliseconds 500 }
+        }
+    }
+} finally {
+    # /T: a onefile exe is a launcher plus the real server
+    if (-not $testProc.HasExited) { & taskkill.exe /F /T /PID $testProc.Id 2>&1 | Out-Null }
+}
+if ($passed.Count -ne 2) {
+    throw "Frozen binary did not answer all smoke routes on port $testPort (passed: $passed):`n$(Get-Content $smokeLog -Raw)"
+}
+if (-not (Test-Path "$smokeData\com.sandraschi.aiwatcher-mcp\data\aiwatcher.db")) {
+    throw "Frozen binary did not keep its database under LOCALAPPDATA"
+}
+Remove-Item $smokeLog -Force -ErrorAction SilentlyContinue
+Remove-Item $smokeData -Recurse -Force -ErrorAction SilentlyContinue
+Write-Host "  Frozen binary smoke test PASSED ($($passed -join ', ') returned 200)" -ForegroundColor Green
 
 Copy-Item $src "$ResourceDir\${RepoName}-backend.exe" -Force
 Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
@@ -122,8 +152,12 @@ Pop-Location
 $distDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $nsisDir = "$PSScriptRoot\target\release\bundle\nsis"
-if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
+$version = (Get-Content "$PSScriptRoot\tauri.conf.json" -Raw | ConvertFrom-Json).version
+$built = @(Get-ChildItem "$nsisDir\*_${version}_x64-setup.exe")
+if ($built.Count -ne 1) { throw "Expected one installer for $version in $nsisDir, found $($built.Count)" }
+$installer = "$distDir\$RepoName-$version-setup.exe"
+Copy-Item $built[0].FullName $installer -Force
 $strayExe = "$PSScriptRoot\target\release\${RepoName}-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 Write-Host "=== Build complete ===" -ForegroundColor Green
-Write-Host "Ship: $nsisDir\*.exe"
+Write-Host "Ship: $installer"
