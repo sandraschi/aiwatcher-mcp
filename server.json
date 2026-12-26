@@ -11,7 +11,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/sandraschi/aiwatcher-mcp/releases/download/v0.1.7/aiwatcher-mcp-0.1.7.mcpb",
-      "fileSha256": "3a9bfb2e5512f62c05b89886eb7e56eb69861b7fd694c6af362831fffe022d11",
+      "fileSha256": "09164fc691a9226a7e14b607467a869a9a3fa9f33bfc9ef6a55a94075ffc96ea",
       "transport": {
         "type": "stdio"
       }
