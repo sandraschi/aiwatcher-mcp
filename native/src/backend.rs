@@ -131,15 +131,62 @@ fn free_port(port: u16) {
     }
 }
 
-fn stop_managed_child(state: &BackendProcess) {
+/// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
+/// launcher, and killing it alone leaves the real server running (BUG-136).
+pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Before kill(): once the launcher is gone, /T cannot find the server through it.
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &child.id().to_string()])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
         let _ = child.kill();
         let _ = child.wait();
     }
 }
 
+/// Stops a backend that an earlier run of this app left behind: after a crash, or from a
+/// version that stopped only the launcher (BUG-136). Without this the app would use that old
+/// server, also after an update.
+///
+/// Only processes started from this app's own backend file whose parent has ended count as
+/// left behind. A dev server, a service or a second open window is not touched.
+fn stop_leftover_backend(backend_path: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const SCRIPT: &str = "$all = Get-CimInstance Win32_Process; \
+            $left = foreach ($p in $all) { \
+                if ($p.ExecutablePath -ne $env:LEFTOVER_EXE) { continue }; \
+                $parent = $all | Where-Object ProcessId -eq $p.ParentProcessId; \
+                if (-not $parent -or $parent.CreationDate -gt $p.CreationDate) { $p.ProcessId } \
+            }; \
+            foreach ($id in $left) { taskkill.exe /F /T /PID $id }; \
+            if ($left) { Start-Sleep -Milliseconds 500 }";
+        let exe = backend_path.to_string_lossy();
+        let _ = Command::new("powershell.exe")
+            .args(["-NoProfile", "-Command", SCRIPT])
+            .env("LEFTOVER_EXE", exe.strip_prefix(r"\\?\").unwrap_or(&exe))
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
 pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, String> {
     stop_managed_child(state);
+    // First, or a server left behind by an earlier run would be used below.
+    let backend_path = materialize_backend(&app);
+    if let Ok(path) = &backend_path {
+        stop_leftover_backend(path);
+    }
 
     // Attach to an already-healthy backend instead of killing it. A
     // genuinely dead/hung holder still gets force-killed below, unchanged.
@@ -153,7 +200,7 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
 
     free_port(BACKEND_PORT);
 
-    let backend_path = materialize_backend(&app)?;
+    let backend_path = backend_path?;
     let workdir = app.path().executable_dir().ok().unwrap_or_else(|| {
         install_dir_from_backend(&backend_path)
     });

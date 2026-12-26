@@ -6,6 +6,9 @@ All notable changes to aiwatcher-mcp are documented here.
 ## [Unreleased] - 2026-12-25 (service hang during feed polls)
 
 ### Fixed
+- Closing the desktop app left its backend server running, and the next start used that old server, also after
+  an update (fleet BUG-136). The app now stops the whole backend on exit, and at startup removes a server that an
+  earlier run left behind. Dev servers and services on the port are not touched.
 - **Service hung on every feed poll (BUG-132)**: the cross-feed duplicate check ran
   `difflib.SequenceMatcher` on the event loop, comparing each feed entry with the full
   summary of every item from the last 48 hours. With summaries up to 148,000 characters
