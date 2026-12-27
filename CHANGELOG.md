@@ -12,6 +12,9 @@ This release also contains the changes in the sections 2026-07-29 to 2026-12-07 
 - `GET /api/v1/request-log`: method, path and status of recent requests, used by the installer test.
 
 ### Fixed
+- The Chat page showed LM Studio as reachable before it had checked.
+- A PC without a local language model no longer gets a series of errors in the log at every start, only warnings. A
+  scheduled digest or distillation that is skipped because of it is still logged as an error.
 - Removed the author's email address, email-mcp login and Discord channel as built-in defaults. Set `EMAIL_RECIPIENTS`,
   `EMAIL_MCP_USER`, `EMAIL_MCP_PASSWORD` and `SURGE_DISCORD_CHANNEL_ID` in `.env` if you use them.
 - The desktop app did not start on a PC without the Microsoft Visual C++ runtime. The runtime is now built in.

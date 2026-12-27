@@ -105,7 +105,7 @@ export default function ChatPage() {
   const [error, setError] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
   const [showPersonalityPicker, setShowPersonalityPicker] = useState(false);
-  const [providerOk, setProviderOk] = useState<boolean>(true);
+  const [providerOk, setProviderOk] = useState<boolean | null>(null);
   const [skillName, setSkillName] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -157,20 +157,25 @@ export default function ChatPage() {
     })();
   }, []);
 
-  // Provider detection — optimistic default, flip to false only on failure
+  // Provider detection: unknown (grey) until the server has answered, and for cloud providers it does not check
   useEffect(() => {
+    let current = true;
+    setProviderOk(null);
     (async () => {
       try {
         const r = await apiFetch("/api/llm/discover");
         if (r.ok) {
           const data = await r.json();
           const providers = data.providers || {};
-          setProviderOk(!!providers[session.provider]);
+          if (current) setProviderOk(providers[session.provider] ?? null);
         }
       } catch {
-        /* stays optimistic */
+        /* stays unknown */
       }
     })();
+    return () => {
+      current = false;
+    };
   }, [session.provider]);
 
   useEffect(() => {
@@ -341,11 +346,17 @@ export default function ChatPage() {
           <div className="flex items-center gap-1.5 text-xs text-zinc-500">
             <div
               className={`w-1.5 h-1.5 rounded-full ${
-                providerOk ? "bg-green-500" : "bg-red-500"
+                providerOk === null
+                  ? "bg-zinc-500"
+                  : providerOk
+                    ? "bg-green-500"
+                    : "bg-red-500"
               }`}
             />
             <span>
-              {providerOk ? (providerCfg?.label ?? "online") : "offline"}
+              {providerOk === false
+                ? "offline"
+                : (providerCfg?.label ?? session.provider)}
             </span>
           </div>
           {skillName && (

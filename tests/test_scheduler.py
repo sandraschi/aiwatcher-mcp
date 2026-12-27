@@ -286,3 +286,16 @@ async def test_job_retention_runs():
 
     with patch("aiwatcher_mcp.database.expire_old_items", new=AsyncMock(return_value=0)):
         await _job_retention()
+
+
+async def test_startup_without_any_llm_logs_no_errors(monkeypatch, caplog):
+    """A PC without a local LLM is a normal state; only a skipped job is an error."""
+    import aiwatcher_mcp.llm_watchdog as watchdog
+    from aiwatcher_mcp.scheduler import validate_distillation_model
+
+    monkeypatch.setattr(watchdog, "ensure_llm_available", AsyncMock(return_value=False))
+    with caplog.at_level("WARNING"):
+        await validate_distillation_model()
+
+    assert "ALL LLM providers unreachable" in caplog.text
+    assert [r for r in caplog.records if r.levelname in ("ERROR", "CRITICAL")] == []

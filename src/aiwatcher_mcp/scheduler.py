@@ -272,7 +272,7 @@ async def validate_distillation_model() -> None:
             resolved.get("model"),
         )
     else:
-        log.error(
+        log.warning(
             "ALL LLM providers unreachable at startup - distillation and morning news "
             "will be disabled until recovery. Primary: %s/%s, Fallback: %s/%s",
             provider,

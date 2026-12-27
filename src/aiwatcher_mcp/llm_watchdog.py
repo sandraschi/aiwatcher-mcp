@@ -164,7 +164,7 @@ async def ensure_llm_available(
     if recovered:
         log.info("LLM recovery succeeded: %s / %s", provider, model)
     else:
-        log.error("LLM recovery FAILED: %s / %s at %s", provider, model, effective_url)
+        log.warning("LLM recovery FAILED: %s / %s at %s", provider, model, effective_url)
 
     return recovered
 
@@ -176,7 +176,8 @@ async def resolve_llm_chain(
     Try each provider in the chain; return the first working entry.
     Each entry: {'provider': str, 'model': str, 'base_url': str|None}
     If none respond after recovery attempts, returns None.
-    Logs ERROR for each failed entry with detail.
+    Logs a warning for each failed entry: a PC without a local LLM is a normal state.
+    The scheduled jobs log an ERROR when they are skipped because of it.
     """
     cfg = get_settings()
     if providers is None:
@@ -213,9 +214,9 @@ async def resolve_llm_chain(
             log.info("LLM resolved: %s / %s", prov, model)
             return entry
 
-        log.error("LLM provider '%s/%s' FAILED - trying next", prov, model)
+        log.warning("LLM provider '%s/%s' FAILED - trying next", prov, model)
 
-    log.critical("ALL LLM providers unreachable - distillation and digests disabled")
+    log.warning("ALL LLM providers unreachable - distillation and digests disabled")
     return None
 
 
