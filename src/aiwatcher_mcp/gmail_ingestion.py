@@ -18,39 +18,28 @@ import httpx
 from bs4 import BeautifulSoup
 
 from aiwatcher_mcp.config import get_settings
-from aiwatcher_mcp.database import get_db, upsert_item
+from aiwatcher_mcp.database import get_db, record_feed_failure, record_feed_success, upsert_item
 from aiwatcher_mcp.scrubber import Scrubber
 
 log = logging.getLogger(__name__)
 
-_EMAIL_FEED_ID: int | None = None
 
-
-async def _get_or_create_email_feed(sender_label: str) -> int:
-    """Ensure an 'email' type feed exists for Alpha Signal, return its id."""
-    global _EMAIL_FEED_ID
-    if _EMAIL_FEED_ID is not None:
-        return _EMAIL_FEED_ID
-
+async def _get_or_create_email_feed(sender: str) -> int:
+    """Return the id of the sender's feed. The sender address is the feed's (unique) url."""
     async with get_db() as db:
-        async with db.execute(
-            "SELECT id FROM feeds WHERE name=? AND feed_type='email'",
-            (f"Email: {sender_label}",),
-        ) as cur:
+        async with db.execute("SELECT id FROM feeds WHERE url=?", (sender,)) as cur:
             row = await cur.fetchone()
-
         if row:
-            _EMAIL_FEED_ID = int(row["id"] or 0)
-            return _EMAIL_FEED_ID
+            return int(row["id"])
 
         cur = await db.execute(
             "INSERT INTO feeds(name, url, feed_type) VALUES (?,?,?)",
-            (f"Email: {sender_label}", sender_label, "email"),
+            (f"Email: {sender}", sender, "email"),
         )
         await db.commit()
-        _EMAIL_FEED_ID = int(cur.lastrowid or 0)
-        log.info("Created email feed id=%d for %s", _EMAIL_FEED_ID, sender_label)
-        return _EMAIL_FEED_ID
+        feed_id = int(cur.lastrowid or 0)
+        log.info("Created email feed id=%d for %s", feed_id, sender)
+        return feed_id
 
 
 def _extract_links_from_html(html: str) -> list[dict[str, str]]:
@@ -100,9 +89,9 @@ async def poll_gmail_alphasignal() -> int:
 
     new_count = 0
 
-    try:
-        for sender in senders:
-            feed_id = await _get_or_create_email_feed(sender)
+    for sender in senders:
+        feed_id = await _get_or_create_email_feed(sender)
+        try:
             async with httpx.AsyncClient(timeout=20) as client:
                 # Gmail MCP REST: search unread from each configured sender
                 resp = await client.get(
@@ -166,8 +155,10 @@ async def poll_gmail_alphasignal() -> int:
                 except Exception:
                     pass
 
-    except Exception as exc:
-        log.error("Gmail Alpha Signal poll failed: %s", exc)
+            await record_feed_success(feed_id)
+        except Exception as exc:
+            log.error("Email poll failed for %s: %s", sender, exc)
+            await record_feed_failure(feed_id, str(exc))
 
     log.info("Gmail Alpha Signal: %d new items extracted", new_count)
     return new_count

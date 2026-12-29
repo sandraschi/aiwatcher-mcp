@@ -67,9 +67,7 @@ async def fresh_db():
     clear_db_init_guard()
 
     import aiwatcher_mcp.fleet_events as fleet_events_mod
-    import aiwatcher_mcp.gmail_ingestion as gmail_mod
 
-    gmail_mod._EMAIL_FEED_ID = None
     fleet_events_mod._FLEET_FEED_ID = None
 
     async with get_db() as db:

@@ -124,6 +124,47 @@ async def test_get_or_create_email_feed_caches():
     assert first == second
 
 
+async def _email_feeds() -> dict[str, dict]:
+    from aiwatcher_mcp.database import get_feeds
+
+    return {f["url"]: f for f in await get_feeds() if f["feed_type"] == "email"}
+
+
+async def test_email_feed_reuses_the_seeded_feed():
+    """The seeded feed has the sender as url, which is unique, but another name."""
+    from aiwatcher_mcp.gmail_ingestion import _get_or_create_email_feed
+
+    seeded = (await _email_feeds())["newsletter@alphasignal.ai"]
+    assert await _get_or_create_email_feed("newsletter@alphasignal.ai") == seeded["id"]
+
+
+async def test_each_sender_gets_its_own_feed():
+    from aiwatcher_mcp.gmail_ingestion import _get_or_create_email_feed
+
+    first = await _get_or_create_email_feed("one@example.com")
+    assert await _get_or_create_email_feed("two@example.com") != first
+
+
+async def test_poll_records_success_and_failure_per_sender():
+    """A failing sender is visible on its own feed and does not stop the next one."""
+    from aiwatcher_mcp.config import get_settings
+    from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
+
+    _enable_gmail()
+    get_settings().alphasignal_sender = "bad@example.com, good@example.com"
+    with respx.mock() as mock:
+        mock.get("http://localhost:10812/api/v1/messages").mock(
+            side_effect=[Response(500), Response(200, json={"messages": []})]
+        )
+        await poll_gmail_alphasignal()
+
+    feeds = await _email_feeds()
+    assert feeds["bad@example.com"]["consecutive_failures"] == 1
+    assert "500" in feeds["bad@example.com"]["last_error"]
+    assert feeds["good@example.com"]["consecutive_failures"] == 0
+    assert feeds["good@example.com"]["last_fetched"]
+
+
 # ── poll_gmail_alphasignal ───────────────────────────────────────────────
 
 

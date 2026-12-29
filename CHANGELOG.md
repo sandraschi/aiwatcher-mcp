@@ -25,6 +25,12 @@ All notable changes to aiwatcher-mcp are documented here.
 - The critical-items count and the feed quality flags include bundle scores. Retention now keeps items that a bundle
   scored 8.5 or higher, as documented.
 - The `breaking_news_brief` prompt failed when an item had no score.
+- The newsletter import failed on every poll with `UNIQUE constraint failed: feeds.url`, because it looked for its feed
+  under another name than the one the database setup creates. With several senders, all newsletters went to the first
+  one's feed. A failed poll is now recorded on the sender's feed and does not stop the other senders.
+
+Known issue: the newsletter import still brings in nothing. It calls `/api/v1/messages`, which email-mcp does not have. Its
+`/api/inbox` cannot be used for this yet, because listing messages there marks them as read in the mailbox.
 
 The morning alert job still looks only at scores set by the sender, so this change sends no alerts for older items.
 
