@@ -329,6 +329,7 @@ async def get_top_items(
             "urgency": i.get("urgency_score"),
             "relevance": i.get("relevance_score"),
             "summary": i.get("distilled_summary") or i.get("summary", "")[:200],
+            "truncated": bool(i.get("truncated")),
             "tags": json.loads(i.get("bundle_tags" if bundle_id else "tags") or "[]"),
         }
         for i in items
@@ -374,6 +375,7 @@ async def search_items(ctx: Context, query: str, limit: int = 20) -> dict:
             "urgency": i.get("urgency_score"),
             "relevance": i.get("relevance_score"),
             "summary": i.get("distilled_summary") or i.get("summary", "")[:200],
+            "truncated": bool(i.get("truncated")),
             "tags": json.loads(i.get("tags") or "[]"),
             "fetched_at": i.get("fetched_at"),
         }
@@ -911,6 +913,7 @@ async def hn_top(hours: int = 24, limit: int = 20, sort: str = "urgent") -> dict
                 "urgency": r.get("urgency_score"),
                 "relevance": r.get("relevance_score"),
                 "summary": r.get("distilled_summary") or r.get("summary"),
+                "truncated": bool(r.get("truncated")),
                 "published_at": r.get("published_at"),
             }
         )

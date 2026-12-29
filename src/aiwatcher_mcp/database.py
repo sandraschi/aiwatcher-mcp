@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS items (
     score_reason      TEXT,
     sent_email        INTEGER NOT NULL DEFAULT 0,
     sent_robofang     INTEGER NOT NULL DEFAULT 0,
-    sent_calibre      INTEGER NOT NULL DEFAULT 0
+    sent_calibre      INTEGER NOT NULL DEFAULT 0,
+    truncated         INTEGER NOT NULL DEFAULT 0  -- only a teaser or headline is known
 );
 
 CREATE TABLE IF NOT EXISTS digests (
@@ -303,6 +304,7 @@ async def init_db() -> None:
                 ("sent_email", "INTEGER NOT NULL DEFAULT 0"),
                 ("sent_robofang", "INTEGER NOT NULL DEFAULT 0"),
                 ("sent_calibre", "INTEGER NOT NULL DEFAULT 0"),
+                ("truncated", "INTEGER NOT NULL DEFAULT 0"),
             ]
 
             for col_name, col_def in columns_to_add:
@@ -510,10 +512,10 @@ async def upsert_item(feed_id: int, item: dict[str, Any]) -> bool:
                 await db.execute(
                     """
                     INSERT INTO items (feed_id, guid, title, url, summary,
-                        content_html, published_at, tags,
+                        content_html, published_at, tags, truncated,
                         urgency_score, relevance_score, distilled_at, distilled_summary)
                     VALUES (:feed_id, :guid, :title, :url, :summary,
-                        :content_html, :published_at, :tags,
+                        :content_html, :published_at, :tags, :truncated,
                         :urgency_score, :relevance_score, :distilled_at, :distilled_summary)
                     """,
                     {
@@ -525,6 +527,7 @@ async def upsert_item(feed_id: int, item: dict[str, Any]) -> bool:
                         "content_html": item.get("content_html"),
                         "published_at": item.get("published_at"),
                         "tags": json.dumps(item.get("tags", [])),
+                        "truncated": int(bool(item.get("truncated"))),
                         "urgency_score": item.get("urgency_score"),
                         "relevance_score": item.get("relevance_score"),
                         "distilled_at": item.get("distilled_at"),
@@ -535,9 +538,9 @@ async def upsert_item(feed_id: int, item: dict[str, Any]) -> bool:
                 await db.execute(
                     """
                     INSERT INTO items (feed_id, guid, title, url, summary,
-                        content_html, published_at, tags)
+                        content_html, published_at, tags, truncated)
                     VALUES (:feed_id, :guid, :title, :url, :summary,
-                        :content_html, :published_at, :tags)
+                        :content_html, :published_at, :tags, :truncated)
                     """,
                     {
                         "feed_id": feed_id,
@@ -548,6 +551,7 @@ async def upsert_item(feed_id: int, item: dict[str, Any]) -> bool:
                         "content_html": item.get("content_html"),
                         "published_at": item.get("published_at"),
                         "tags": json.dumps(item.get("tags", [])),
+                        "truncated": int(bool(item.get("truncated"))),
                     },
                 )
             await db.commit()

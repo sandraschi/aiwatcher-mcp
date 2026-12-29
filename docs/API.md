@@ -14,6 +14,7 @@
 | Tool | Summary |
 |------|--------|
 | **`poll_feeds()`** | Poll all enabled RSS/Atom feeds. Returns `{ total_new, by_feed }`. |
+| **`truncated`** (field in item lists) | `true` when only a teaser or headline was available. The summary then starts with `[teaser only]`. |
 | **`distill_pending(batch_size=20)`** | Score pending items (cap 50). Returns `{ items_distilled }`. |
 
 ### Alerts & digests

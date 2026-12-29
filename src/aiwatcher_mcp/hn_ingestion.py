@@ -204,6 +204,8 @@ def _story_to_item(
         "content_html": None,
         "published_at": story.get("created_at"),
         "tags": ["hn", source_tag],
+        # HN gives no text for a link story, only the headline.
+        "truncated": bool(story.get("url")),
     }
 
 

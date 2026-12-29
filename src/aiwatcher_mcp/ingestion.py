@@ -24,6 +24,7 @@ from aiwatcher_mcp.database import (
     upsert_item,
 )
 from aiwatcher_mcp.scrubber import Scrubber
+from aiwatcher_mcp.stub_detection import article_text, is_stub
 
 log = logging.getLogger(__name__)
 
@@ -119,6 +120,7 @@ async def poll_feed(feed_id: int, url: str, feed_name: str) -> int:
                 "published_at": _parse_date(entry),
                 "tags": [],
             }
+            item["truncated"] = is_stub(article_text(item))
             result, reason = _SCRUBBER.check_item(item)
             if result in ("spam", "scam"):
                 log.info("Scrubber blocked '%s' [%s]: %s", title[:60], result, reason)

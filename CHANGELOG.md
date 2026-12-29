@@ -3,6 +3,20 @@
 
 All notable changes to aiwatcher-mcp are documented here.
 
+## [Unreleased]
+
+### Added
+- Items have a `truncated` flag when the feed supplied only a headline, a blurb or a cut-off text (RSS/Atom feeds and
+  Hacker News link stories). The model is told to use only what the text states, and summaries and digests mark these
+  items with `[teaser only]`. MCP item lists and the REST API return the flag. Items stored before this change are not
+  flagged.
+
+### Fixed
+- When a feed's summary is a teaser but the feed also carries the full article (MIT Technology Review), scoring and
+  digests now use the full article.
+- One long item could fill the digest prompt, so the model did not see the others. Each item now gets at most
+  500 characters.
+
 ## [0.1.7] - 2026-12-26
 
 This release also contains the changes in the sections 2026-07-29 to 2026-12-07 below. The June sections named

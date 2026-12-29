@@ -28,8 +28,25 @@ from aiwatcher_mcp.database import (
     get_undistilled_bundle_items,
     save_digest,
 )
+from aiwatcher_mcp.stub_detection import article_text
 
 log = logging.getLogger(__name__)
+
+TEASER_LABEL = "[teaser only]"
+TEASER_NOTE = (
+    "\n\nNOTE: the content above is only a teaser or headline, not the full article. "
+    "Score and summarize only what it states. Do not guess the missing details."
+)
+# The digest prompt is cut at 8000 characters, so one long item must not fill it.
+DIGEST_ITEM_CHARS = 500
+
+
+def _label_teaser(text: str, truncated: Any) -> str:
+    """Mark a summary that is based on a teaser, so no reader takes it for the full story."""
+    if not truncated or not text or text.startswith(TEASER_LABEL):
+        return text
+    return f"{TEASER_LABEL} {text}"
+
 
 SANDRA_SYSTEM = """You are Sandra's AI news analyst. Sandra is a senior full-stack developer
 in Vienna running a 135+ MCP server fleet (FastMCP 3.2), with active interests in:
@@ -117,6 +134,8 @@ by urgency tier. Always include: CRITICAL ALERTS (if any), TOP STORIES, PORTFOLI
 TECH DEEP DIVE. Max 800 words. Return JSON with keys: subject, html_body, text_body.
 LOCATION RULE: mention a location ONLY if the source item text states one; otherwise omit
 it. Never infer or invent a place (no "llamas live in the Andes, so it happened in Lima").
+TEASER RULE: if an item's summary starts with "[teaser only]", only a headline or teaser was
+available. Report only what that text states and put "[teaser only]" next to the item.
 ASCII RULE: use ASCII hyphens only - never em dashes (U+2014), en dashes, or smart quotes
 anywhere in subject or body."""
 
@@ -397,14 +416,15 @@ async def _score_one_flash(bi: dict[str, Any]) -> dict[str, Any] | None:
     Does NOT persist to DB - caller decides whether to keep or re-score.
     """
     cfg = get_settings()
-    content = bi.get("summary") or bi.get("content_html") or bi.get("title", "")
-    content = content[:2000] if content else "(no content)"
+    content = article_text(bi)[:2000] or "(no content)"
 
     prompt = FLASH_ITEM_PROMPT.format(
         title=bi["title"],
         feed_name=bi.get("feed_name", "Unknown"),
         content=content,
     )
+    if bi.get("truncated"):
+        prompt += TEASER_NOTE
 
     try:
         raw = await _get_llm_response(
@@ -444,8 +464,7 @@ async def _score_one_bundle_item(
     which pass produced the score (e.g. "[flash]", "[pro]").
     """
     cfg = get_settings()
-    content = bi.get("summary") or bi.get("content_html") or bi.get("title", "")
-    content = content[:2000] if content else "(no content)"
+    content = article_text(bi)[:2000] or "(no content)"
 
     prompt = ITEM_PROMPT.format(
         title=bi["title"],
@@ -453,6 +472,8 @@ async def _score_one_bundle_item(
         url=bi.get("url", ""),
         content=content,
     )
+    if bi.get("truncated"):
+        prompt += TEASER_NOTE
 
     try:
         system = bi.get("bundle_prompt") or SANDRA_SYSTEM
@@ -476,6 +497,7 @@ async def _score_one_bundle_item(
 
         relevance = float(data.get("relevance_score", 0))
         urgency = float(data.get("urgency_score", 0))
+        summary = _label_teaser(data.get("summary", ""), bi.get("truncated"))
         tags = list(data.get("tags", []))
         boosted = portfolio_urgency_boost(urgency, bi["title"], content)
         if boosted is not None:
@@ -488,7 +510,7 @@ async def _score_one_bundle_item(
             item_id=bi["id"],
             relevance=relevance,
             urgency=urgency,
-            summary=data.get("summary", ""),
+            summary=summary,
             tags=tags,
             reason=reason,
             llm_provider=effective_provider,
@@ -501,7 +523,7 @@ async def _score_one_bundle_item(
 
             await surge_fanout(
                 title=bi["title"],
-                summary=data.get("summary", ""),
+                summary=summary,
                 urgency=urgency,
                 source=f"distill:{bi['bundle_id']}",
             )
@@ -676,7 +698,11 @@ async def generate_digest(hours: int = 24) -> dict[str, Any]:
                 "url": i.get("url", ""),
                 "urgency": i.get("urgency_score"),
                 "relevance": i.get("relevance_score"),
-                "summary": i.get("distilled_summary") or i.get("summary", ""),
+                "summary": _label_teaser(
+                    i.get("distilled_summary") or article_text(i)[:DIGEST_ITEM_CHARS],
+                    i.get("truncated"),
+                ),
+                "truncated": bool(i.get("truncated")),
                 "tags": json.loads(i.get("tags") or "[]"),
             }
         )
@@ -747,7 +773,7 @@ def _build_fallback_digest(items: list[dict], hours: int) -> dict[str, Any]:
             else "\U0001f535 MEDIUM"
         )
         url = i.get("url", "")
-        title = i.get("title", "")
+        title = _label_teaser(i.get("title", ""), i.get("truncated"))
         source = i.get("source", "")
         rows += (
             f"<tr><td>{badge}</td>"
@@ -771,7 +797,8 @@ def _build_fallback_digest(items: list[dict], hours: int) -> dict[str, Any]:
     )
 
     text = f"{subject}\n\n" + "\n".join(
-        f"[{i.get('urgency') or 0:.0f}] {i.get('title', '')} \u2014 {i.get('url', '')}"
+        f"[{i.get('urgency') or 0:.0f}] "
+        f"{_label_teaser(i.get('title', ''), i.get('truncated'))} \u2014 {i.get('url', '')}"
         for i in items
     )
     return {"subject": subject, "html_body": html, "text_body": text}
