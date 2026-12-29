@@ -384,5 +384,5 @@ _settings: Settings | None = None
 def get_settings() -> Settings:
     global _settings
     if _settings is None:
-        _settings = Settings(_env_file=ENV_FILE)
+        _settings = Settings(_env_file=ENV_FILE)  # pyright: ignore[reportCallIssue]
     return _settings
