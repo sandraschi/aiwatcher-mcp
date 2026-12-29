@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from aiwatcher_mcp.config import get_settings
-from aiwatcher_mcp.database import get_db
+from aiwatcher_mcp.database import BEST_SCORES_CTE, get_db
 
 
 async def get_feed_quality_map() -> dict[int, dict[str, Any]]:
@@ -14,13 +14,14 @@ async def get_feed_quality_map() -> dict[int, dict[str, Any]]:
     async with (
         get_db() as db,
         db.execute(
-            """SELECT f.id AS feed_id,
-                  COUNT(i.id) AS scored_count,
-                  AVG(i.urgency_score) AS avg_urgency
+            f"""WITH {BEST_SCORES_CTE}
+           SELECT f.id AS feed_id,
+                  COUNT(best.item_id) AS scored_count,
+                  AVG(best.urgency_score) AS avg_urgency
            FROM feeds f
            LEFT JOIN items i ON i.feed_id = f.id
-               AND i.urgency_score IS NOT NULL
                AND i.fetched_at >= datetime('now', ?)
+           LEFT JOIN best ON best.item_id = i.id
            GROUP BY f.id""",
             (f"-{cfg.feed_decay_days} days",),
         ) as cur,

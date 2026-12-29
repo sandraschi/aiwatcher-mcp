@@ -1531,7 +1531,7 @@ async def breaking_news_brief() -> str:
     if not items:
         return "No breaking items in the last 2 hours."
     lines = "\n".join(
-        f"- [{i.get('urgency_score', 0):.0f}/10] {i['title']} ({i.get('feed_name', '')})"
+        f"- [{i.get('urgency_score') or 0:.0f}/10] {i['title']} ({i.get('feed_name', '')})"
         for i in items
     )
     return f"Last 2 hours - top items:\n{lines}"

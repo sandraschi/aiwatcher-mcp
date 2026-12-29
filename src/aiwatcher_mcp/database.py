@@ -606,6 +606,11 @@ async def update_item_scores(
 
 
 async def get_alert_candidates(threshold: float, max_age_hours: int | None = None) -> list[dict]:
+    """Unalerted items whose own score (fleet events, inbox) reaches the threshold.
+
+    Bundle scores are left out on purpose: none of those items is marked sent_robofang, so
+    including them would page the whole backlog at once. surge_fanout pushes them when scored.
+    """
     query = """SELECT i.*, f.name as feed_name FROM items i
                JOIN feeds f ON f.id = i.feed_id
                WHERE i.urgency_score >= ? AND i.sent_robofang = 0"""
@@ -661,6 +666,58 @@ async def mark_items_sent_calibre(item_ids: list[int]) -> None:
         await db.commit()
 
 
+# ── Effective scores ──────────────────────────────────────────────────────────
+
+# The one rule for "the score of an item". Scores live in two places: items (set by the
+# sender, e.g. fleet events) and bundle_item_distillations (one row per bundle, set by
+# distill_items). The candidate with the highest urgency wins and supplies every score
+# field; ties go to the item's own score, then to relevance, then to the latest.
+# Disabled bundles do not count.
+# get_alert_candidates deliberately does not use this, see there.
+BEST_SCORES_CTE = """best AS (
+    SELECT * FROM (
+        SELECT c.*, ROW_NUMBER() OVER (
+            PARTITION BY item_id
+            ORDER BY urgency_score DESC, own DESC, relevance_score DESC, distilled_at DESC
+        ) AS pos
+        FROM (
+            SELECT id AS item_id, 1 AS own, relevance_score, urgency_score,
+                   distilled_summary AS summary, score_reason AS reason, llm_provider, distilled_at
+            FROM items WHERE urgency_score IS NOT NULL
+            UNION ALL
+            SELECT bid.item_id, 0, bid.relevance_score, bid.urgency_score,
+                   bid.summary, bid.reason, bid.llm_provider, bid.distilled_at
+            FROM bundle_item_distillations bid
+            JOIN bundles b ON b.id = bid.bundle_id AND b.enabled = 1
+            WHERE bid.urgency_score IS NOT NULL
+        ) c
+    ) WHERE pos = 1
+)"""
+
+# items column -> column of the score source (the best CTE or bundle_item_distillations)
+_SCORE_FIELDS = {
+    "relevance_score": "relevance_score",
+    "urgency_score": "urgency_score",
+    "distilled_summary": "summary",
+    "score_reason": "reason",
+    "llm_provider": "llm_provider",
+    "distilled_at": "distilled_at",
+}
+
+
+def _score_columns(source: str) -> str:
+    """SELECT list of a score source under names that cannot collide with i.*."""
+    return ", ".join(f"{source}.{col} AS best_{field}" for field, col in _SCORE_FIELDS.items())
+
+
+def _with_scores(row: aiosqlite.Row) -> dict:
+    """Row selected with i.* and _score_columns -> item dict carrying those scores."""
+    item = dict(row)
+    for field in _SCORE_FIELDS:
+        item[field] = item.pop(f"best_{field}")
+    return item
+
+
 async def get_recent_items(
     hours: int = 24,
     limit: int = 50,
@@ -685,18 +742,21 @@ async def get_recent_items(
     async with (
         get_db() as db,
         db.execute(
-            f"""SELECT i.*, f.name as feed_name, f.feed_type as feed_type FROM items i
+            f"""WITH {BEST_SCORES_CTE}
+               SELECT i.*, f.name as feed_name, f.feed_type as feed_type, {_score_columns("best")}
+               FROM items i
                JOIN feeds f ON f.id = i.feed_id
+               LEFT JOIN best ON best.item_id = i.id
                WHERE i.fetched_at >= datetime('now', ?)
                {feed_clause}
                {feed_type_clause}
                {exclude_clause}
-               ORDER BY COALESCE(i.urgency_score, 0) DESC, i.fetched_at DESC
+               ORDER BY COALESCE(best.urgency_score, 0) DESC, i.fetched_at DESC
                LIMIT ? OFFSET ?""",
             params,
         ) as cur,
     ):
-        return [dict(r) for r in await cur.fetchall()]
+        return [_with_scores(r) for r in await cur.fetchall()]
 
 
 async def get_bundle_recent_items(bundle_id: int, hours: int = 24, limit: int = 50) -> list[dict]:
@@ -704,8 +764,8 @@ async def get_bundle_recent_items(bundle_id: int, hours: int = 24, limit: int = 
     async with (
         get_db() as db,
         db.execute(
-            """SELECT i.*, f.name as feed_name, bid.relevance_score, bid.urgency_score,
-                  bid.summary as distilled_summary, bid.tags as bundle_tags
+            f"""SELECT i.*, f.name as feed_name, {_score_columns("bid")},
+                  bid.tags as bundle_tags
            FROM items i
            JOIN feeds f ON f.id = i.feed_id
            JOIN bundle_item_distillations bid ON bid.item_id = i.id
@@ -715,7 +775,7 @@ async def get_bundle_recent_items(bundle_id: int, hours: int = 24, limit: int = 
             (bundle_id, f"-{hours} hours", limit),
         ) as cur,
     ):
-        return [dict(r) for r in await cur.fetchall()]
+        return [_with_scores(r) for r in await cur.fetchall()]
 
 
 async def get_feeds() -> list[dict]:
@@ -841,7 +901,9 @@ async def get_stats() -> dict:
         async with db.execute("SELECT COUNT(*) FROM items WHERE is_read=0") as c:
             _row = await c.fetchone()
             unread = _row[0] if _row else 0
-        async with db.execute("SELECT COUNT(*) FROM items WHERE urgency_score >= 8.5") as c:
+        async with db.execute(
+            f"WITH {BEST_SCORES_CTE} SELECT COUNT(*) FROM best WHERE urgency_score >= 8.5"
+        ) as c:
             _row = await c.fetchone()
             critical = _row[0] if _row else 0
         async with db.execute(
@@ -1106,9 +1168,11 @@ async def expire_old_items(retention_days: int = 90) -> int:
     """
     async with get_db() as db:
         cur = await db.execute(
-            """DELETE FROM items
+            f"""DELETE FROM items
                WHERE fetched_at < datetime('now', ?)
-               AND (urgency_score IS NULL OR urgency_score < 8.5)""",
+               AND id NOT IN (
+                   WITH {BEST_SCORES_CTE} SELECT item_id FROM best WHERE urgency_score >= 8.5
+               )""",
             (f"-{retention_days} days",),
         )
         await db.commit()
@@ -1152,15 +1216,17 @@ async def _fts_select(match: str, limit: int) -> list[dict]:
     async with (
         get_db() as db,
         db.execute(
-            """SELECT i.*, f.name as feed_name
+            f"""WITH {BEST_SCORES_CTE}
+           SELECT i.*, f.name as feed_name, {_score_columns("best")}
            FROM items i
            JOIN feeds f ON f.id = i.feed_id
+           LEFT JOIN best ON best.item_id = i.id
            WHERE i.id IN (
                SELECT rowid FROM items_fts WHERE items_fts MATCH ?
                ORDER BY rank LIMIT ?
            )
-           ORDER BY COALESCE(i.urgency_score, 0) DESC""",
+           ORDER BY COALESCE(best.urgency_score, 0) DESC""",
             (match, limit),
         ) as cur,
     ):
-        return [dict(r) for r in await cur.fetchall()]
+        return [_with_scores(r) for r in await cur.fetchall()]

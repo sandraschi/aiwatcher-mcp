@@ -16,6 +16,17 @@ All notable changes to aiwatcher-mcp are documented here.
   digests now use the full article.
 - One long item could fill the digest prompt, so the model did not see the others. Each item now gets at most
   500 characters.
+- Bundle views (webapp, REST, `get_top_items` with a bundle, briefings) showed no score and no summary, although both were
+  stored.
+- Digests, morning news, the news lists, search and the MCP item lists ignored the scores the model had computed, so
+  digests were built from unscored raw feed text. They now use them. An item scored by several bundles shows the
+  score and summary of the enabled bundle with the highest urgency; a score set by the sender (fleet events, inbox)
+  competes on equal terms and wins ties.
+- The critical-items count and the feed quality flags include bundle scores. Retention now keeps items that a bundle
+  scored 8.5 or higher, as documented.
+- The `breaking_news_brief` prompt failed when an item had no score.
+
+The morning alert job still looks only at scores set by the sender, so this change sends no alerts for older items.
 
 ## [0.1.7] - 2026-12-26
 
