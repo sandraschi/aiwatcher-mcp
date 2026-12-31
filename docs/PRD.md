@@ -25,7 +25,7 @@ Automated ingestion pipeline: **13+** RSS feeds (seeded on first run or via `jus
 | System | Status | Notes |
 |---|---|---|
 | RSS/Atom feeds | Implemented | Default feeds on DB init; `just seed-feeds` for curated baseline |
-| Alpha Signal (Gmail) | Config required | `GMAIL_ENABLED=true` + `GMAIL_MCP_URL` |
+| Alpha Signal (Gmail) | Config required | `GMAIL_ENABLED=true` + `EMAIL_MCP_URL`, `EMAIL_MCP_USER`, `EMAIL_MCP_PASSWORD` |
 | ArXiv papers | Config recommended | `ARXIV_ENABLED=true`, `ARXIV_MCP_URL=http://localhost:10770` |
 | Readly magazines | Blocked upstream | `READLY_ENABLED` — needs readly-mcp `list_current_issue_articles` |
 | OPML import | Implemented | `import_opml` MCP tool + REST |

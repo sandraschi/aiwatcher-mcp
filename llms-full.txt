@@ -159,8 +159,9 @@ POST to `{CALIBRE_MCP_URL}/api/v1/books/add_from_html` with {title, authors, tag
 html_content, library, series, pubdate}.
 
 ### Gmail (Alpha Signal)
-GET `{GMAIL_MCP_URL}/api/v1/messages?q=from:{ALPHASIGNAL_SENDER} is:unread`
-Extracts article links from HTML body. Marks messages read after ingestion.
+GET `{EMAIL_MCP_URL}/api/inbox?service={NEWSLETTER_MAIL_SERVICE}&from_contains={ALPHASIGNAL_SENDER}`, then
+GET `{EMAIL_MCP_URL}/api/inbox/{id}` per message, with HTTP Basic auth (`EMAIL_MCP_USER` / `EMAIL_MCP_PASSWORD`).
+Extracts article links from HTML body. Never marks messages as read.
 
 ## Database Schema
 

@@ -67,7 +67,7 @@ Recipients: EMAIL_RECIPIENTS (comma-separated)
 Subject prefix: EMAIL_SUBJECT_PREFIX (default [AIWatcher])
 
 Delivery priority:
-  1. email-mcp REST  (EMAIL_MCP_URL — preferred if running on :10812)
+  1. email-mcp REST  (EMAIL_MCP_URL - preferred if running on :10813)
   2. SMTP fallback   (SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD)
 
 The digest HTML uses inline styles and renders well in Gmail, Outlook, and
@@ -187,7 +187,7 @@ If Pipeline Health shows 401, align keys or leave AIWATCHER_API_KEY empty.`,
 speechops  SPEECHOPS_HTTP_URL=http://localhost:10895
                (separate from MCP transport; direct HTTP)
 
-email-mcp  EMAIL_MCP_URL=http://localhost:10812
+email-mcp  EMAIL_MCP_URL=http://127.0.0.1:10813
                EMAIL_ENABLED=true
 
 calibre    CALIBRE_MCP_URL=http://localhost:10720
@@ -200,7 +200,8 @@ arxiv-mcp  ARXIV_ENABLED=true
 vla-mcp    VLA_MCP_ENABLED=true
                VLA_MCP_URL=http://localhost:11024
 
-Gmail      GMAIL_ENABLED=true
+Gmail      GMAIL_ENABLED=true  (through email-mcp)
+               NEWSLETTER_MAIL_SERVICE=gmail
                ALPHASIGNAL_SENDER=newsletter@alphasignal.ai`,
   },
   {

@@ -729,7 +729,7 @@ All settings via `Settings` class in `src/aiwatcher_mcp/config.py`, loaded from 
 | `ARXIV_MCP_URL` | `http://localhost:10770` | ArXiv-MCP bridge URL |
 | `ARXIV_CATEGORIES` | `cs.AI,cs.LG,cs.RO,cs.SD` | Comma-separated arXiv category IDs |
 | `GMAIL_ENABLED` | `false` | Enable Gmail/IMAP Alpha Signal ingestion |
-| `GMAIL_MCP_URL` | (empty) | Gmail-MCP bridge URL |
+| `NEWSLETTER_MAIL_SERVICE` | `gmail` | Mail service in email-mcp that receives the newsletters |
 | `ALPHASIGNAL_SENDER` | `newsletter@alphasignal.ai` | Alpha Signal sender email filter |
 | `VLA_MCP_ENABLED` | `true` | Enable VLA robotics bridge |
 | `VLA_MCP_URL` | `http://localhost:11024` | VLA-MCP bridge URL |

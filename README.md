@@ -187,7 +187,8 @@ To run from a checkout instead, see [Run from source](docs/DEVELOPMENT.md#run-fr
 | DISCORD_MCP_URL / DISCORD_DIGEST_CHANNEL_ID | - | Opt-in: post digest summary to a Discord channel via discord-mcp REST |
 | INTEL_REPORTS_HUB_URL / _USER / _PASS | http://127.0.0.1:11027 / fleet / intel | Publish digest to Intel Reports Hub (Basic auth) |
 | CALIBRE_ENABLED | false | Archive digests to calibre-mcp |
-| GMAIL_ENABLED | false | Parse newsletters from Gmail |
+| GMAIL_ENABLED | false | Import links from newsletters (ALPHASIGNAL_SENDER) through email-mcp; uses the EMAIL_MCP_* settings and never marks mail as read |
+| NEWSLETTER_MAIL_SERVICE | gmail | Name of the mail service in email-mcp that receives the newsletters |
 | ARXIV_ENABLED | false | Ingest latest papers (ARXIV_MCP_URL default **10770**) |
 | READLY_ENABLED | false | Readly (blocked on upstream MCP tool) |
 | AIWATCHER_API_KEY | - | Optional REST auth on /api/* (exempt: health, /mcp). When set, mirror on ARXIV_MCP_AIWATCHER_API_KEY and VLA_AIWATCHER_API_KEY |
