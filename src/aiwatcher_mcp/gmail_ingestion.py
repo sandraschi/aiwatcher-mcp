@@ -1,7 +1,8 @@
 """
 Gmail / Alpha Signal email ingestion.
-Pulls unread emails from the configured sender via Gmail MCP REST API,
-extracts article links, and inserts them as feed items.
+Pulls the latest emails from the configured senders via email-mcp's inbox REST API,
+extracts article links, and inserts them as feed items. The mailbox is only read:
+nothing is marked as read, and already imported links are skipped by url.
 
 This module is called by the scheduler if GMAIL_ENABLED=true.
 It is NOT a replacement for RSS - it supplements it with newsletter content
@@ -12,7 +13,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from typing import Any
+from urllib.parse import quote
 
 import httpx
 from bs4 import BeautifulSoup
@@ -74,13 +78,33 @@ def _extract_links_from_html(html: str) -> list[dict[str, str]]:
     return links[:30]  # cap per email
 
 
+async def _get_json(client: httpx.AsyncClient, path: str, params: dict[str, Any]) -> dict[str, Any]:
+    """GET from email-mcp, which reports mail service errors as success=false with HTTP 200."""
+    resp = await client.get(path, params=params)
+    resp.raise_for_status()
+    data = resp.json()
+    if not data.get("success"):
+        raise RuntimeError(f"email-mcp: {data.get('error') or 'unknown error'}")
+    return data
+
+
+def _to_utc_iso(date: str) -> str | None:
+    """Convert a mail date (RFC 2822 from IMAP, ISO 8601 from Microsoft Graph) to UTC ISO."""
+    for parse in (datetime.fromisoformat, parsedate_to_datetime):
+        try:
+            return parse(date).astimezone(UTC).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
 async def poll_gmail_alphasignal() -> int:
     """
-    Fetch recent Alpha Signal emails via Gmail MCP REST API and
+    Fetch recent newsletter emails via email-mcp and
     insert extracted links as items. Returns new item count.
     """
     cfg = get_settings()
-    if not cfg.gmail_enabled or not cfg.gmail_mcp_url:
+    if not cfg.gmail_enabled or not cfg.email_mcp_url:
         return 0
 
     senders = [s.strip() for s in cfg.alphasignal_sender.split(",") if s.strip()]
@@ -92,37 +116,29 @@ async def poll_gmail_alphasignal() -> int:
     for sender in senders:
         feed_id = await _get_or_create_email_feed(sender)
         try:
-            async with httpx.AsyncClient(timeout=20) as client:
-                # Gmail MCP REST: search unread from each configured sender
-                resp = await client.get(
-                    f"{cfg.gmail_mcp_url}/api/v1/messages",
-                    params={
-                        "q": f"from:{sender} is:unread",
-                        "max_results": 10,
-                    },
+            mailbox = {"service": cfg.newsletter_mail_service, "folder": "INBOX"}
+            messages: list[tuple[dict[str, Any], str]] = []
+            async with httpx.AsyncClient(
+                base_url=cfg.email_mcp_url,
+                auth=(cfg.email_mcp_user, cfg.email_mcp_password),
+                timeout=60,  # email-mcp logs in to the mail server for every request
+            ) as client:
+                inbox = await _get_json(
+                    client, "/api/inbox", {**mailbox, "limit": 10, "from_contains": sender}
                 )
-                resp.raise_for_status()
-                messages: list[dict] = resp.json().get("messages", [])
+                for msg in inbox["emails"]:
+                    detail = await _get_json(
+                        client, f"/api/inbox/{quote(msg['id'], safe='')}", mailbox
+                    )
+                    # A mail with only an HTML part arrives as text_body
+                    messages.append((msg, detail.get("html_body") or detail.get("text_body") or ""))
 
-            for msg in messages:
-                msg_id = msg.get("id", "")
+            for msg, html_body in messages:
                 subject = msg.get("subject", "(no subject)")
-                date_str = msg.get("date")
-                html_body = msg.get("body_html", "") or msg.get("snippet", "")
+                pub_at = _to_utc_iso(msg.get("date", ""))
 
-                if not html_body:
-                    continue
-
-                links = _extract_links_from_html(html_body)
-                pub_at = None
-                if date_str:
-                    try:
-                        pub_at = datetime.fromisoformat(date_str).isoformat()
-                    except Exception:
-                        pub_at = None
-
-                for link in links:
-                    guid = hashlib.sha256(f"gmail:{msg_id}:{link['url']}".encode()).hexdigest()[:32]
+                for link in _extract_links_from_html(html_body):
+                    guid = hashlib.sha256(f"newsletter:{link['url']}".encode()).hexdigest()[:32]
                     item = {
                         "guid": guid,
                         "title": link["title"],
@@ -145,15 +161,6 @@ async def poll_gmail_alphasignal() -> int:
                         continue
                     if await upsert_item(feed_id, item):
                         new_count += 1
-
-                # Mark email as read in Gmail (best-effort)
-                try:
-                    async with httpx.AsyncClient(timeout=10) as client:
-                        await client.post(
-                            f"{cfg.gmail_mcp_url}/api/v1/messages/{msg_id}/read",
-                        )
-                except Exception:
-                    pass
 
             await record_feed_success(feed_id)
         except Exception as exc:

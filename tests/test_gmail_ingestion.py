@@ -153,8 +153,8 @@ async def test_poll_records_success_and_failure_per_sender():
     _enable_gmail()
     get_settings().alphasignal_sender = "bad@example.com, good@example.com"
     with respx.mock() as mock:
-        mock.get("http://localhost:10812/api/v1/messages").mock(
-            side_effect=[Response(500), Response(200, json={"messages": []})]
+        mock.get(INBOX).mock(
+            side_effect=[Response(500), Response(200, json={"success": True, "emails": []})]
         )
         await poll_gmail_alphasignal()
 
@@ -185,50 +185,77 @@ async def test_poll_gmail_returns_zero_when_disabled():
     assert count == 0
 
 
+INBOX = "http://localhost:10813/api/inbox"
+SENDER = "alpha-signal-digest@example.com"
+
+
 def _enable_gmail() -> None:
-    """Helper: enable Gmail with a custom sender to avoid default feed collision."""
-    import os
-
-    os.environ["GMAIL_ENABLED"] = "true"
-    os.environ["GMAIL_MCP_URL"] = "http://localhost:10812"
-    os.environ["ALPHASIGNAL_SENDER"] = "alpha-signal-digest@example.com"
-
+    """Helper: enable the import with a custom sender to avoid default feed collision."""
     from aiwatcher_mcp.config import get_settings
 
     cfg = get_settings()
     cfg.gmail_enabled = True
-    cfg.gmail_mcp_url = "http://localhost:10812"
-    cfg.alphasignal_sender = "alpha-signal-digest@example.com"
+    cfg.email_mcp_url = "http://localhost:10813"
+    cfg.email_mcp_user = "test-user"
+    cfg.email_mcp_password = "test-only"
+    cfg.newsletter_mail_service = "gmail"
+    cfg.alphasignal_sender = SENDER
 
 
-@pytest.mark.asyncio
-async def test_poll_gmail_extracts_and_inserts():
-    _enable_gmail()
+def _mock_newsletter(mock: respx.MockRouter, date: str) -> tuple[respx.Route, respx.Route]:
+    """email-mcp's list and detail replies for one newsletter with an id that needs quoting."""
+    listed = {"id": "a/1=", "subject": "Alpha Signal Weekly", "from": SENDER, "date": date}
+    detail = {"success": True, "html_body": SAMPLE_NEWSLETTER_HTML, "text_body": ""}
+    return (
+        mock.get(INBOX).mock(
+            return_value=Response(200, json={"success": True, "emails": [listed]})
+        ),
+        mock.get(f"{INBOX}/a%2F1%3D").mock(return_value=Response(200, json=detail)),
+    )
 
+
+@pytest.mark.parametrize(
+    "date", ["Mon, 14 Dec 2026 19:33:02 +0000", "2026-12-14T19:33:02Z"], ids=["imap", "graph"]
+)
+async def test_poll_imports_links_through_email_mcp(date):
+    from aiwatcher_mcp.database import get_recent_items
     from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
 
-    messages = {
-        "messages": [
-            {
-                "id": "msg001",
-                "subject": "Alpha Signal Weekly",
-                "date": "2026-04-29T08:00:00",
-                "body_html": SAMPLE_NEWSLETTER_HTML,
-            }
-        ]
-    }
+    _enable_gmail()
+    # respx fails the poll on any other request, so this also proves nothing is marked as read.
+    with respx.mock() as mock:
+        listing, detail = _mock_newsletter(mock, date)
+        assert await poll_gmail_alphasignal() == 4  # 4 valid links from the HTML
 
-    with respx.mock(assert_all_called=False) as mock:
-        mock.get("http://localhost:10812/api/v1/messages").mock(
-            return_value=Response(200, json=messages)
-        )
-        mock.post(
-            "http://localhost:10812/api/v1/messages/msg001/read",
-        ).mock(return_value=Response(200))
+    query = listing.calls.last.request.url.params
+    assert query["service"] == "gmail"
+    assert query["from_contains"] == SENDER
+    for route in (listing, detail):
+        assert route.calls.last.request.headers["authorization"].startswith("Basic ")
+    items = await get_recent_items()
+    assert {i["published_at"] for i in items} == {"2026-12-14T19:33:02+00:00"}
+    assert (await _email_feeds())[SENDER]["consecutive_failures"] == 0
 
-        count = await poll_gmail_alphasignal()
 
-    assert count == 4  # 4 valid links from the HTML
+async def test_same_newsletter_is_imported_once():
+    from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
+
+    _enable_gmail()
+    with respx.mock() as mock:
+        _mock_newsletter(mock, "2026-12-14T19:33:02Z")
+        assert await poll_gmail_alphasignal() == 4
+        assert await poll_gmail_alphasignal() == 0
+
+
+async def test_error_reported_with_http_200_is_a_failure():
+    from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
+
+    _enable_gmail()
+    reply = {"success": False, "error": "Service 'gmail' not available"}
+    with respx.mock() as mock:
+        mock.get(INBOX).mock(return_value=Response(200, json=reply))
+        assert await poll_gmail_alphasignal() == 0
+    assert "not available" in (await _email_feeds())[SENDER]["last_error"]
 
 
 @pytest.mark.asyncio
@@ -237,10 +264,8 @@ async def test_poll_gmail_http_error_returns_zero():
 
     from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
 
-    with respx.mock(assert_all_called=False) as mock:
-        mock.get(
-            "http://localhost:10812/api/v1/messages",
-        ).mock(return_value=Response(500, text="Server Error"))
+    with respx.mock() as mock:
+        mock.get(INBOX).mock(return_value=Response(500, text="Server Error"))
 
         count = await poll_gmail_alphasignal()
 
@@ -253,10 +278,8 @@ async def test_poll_gmail_network_error_returns_zero():
 
     from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
 
-    with respx.mock(assert_all_called=False) as mock:
-        mock.get("http://localhost:10812/api/v1/messages").mock(
-            side_effect=httpx.ConnectError("Connection refused")
-        )
+    with respx.mock() as mock:
+        mock.get(INBOX).mock(side_effect=httpx.ConnectError("Connection refused"))
 
         count = await poll_gmail_alphasignal()
 

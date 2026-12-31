@@ -29,8 +29,10 @@ All notable changes to aiwatcher-mcp are documented here.
   under another name than the one the database setup creates. With several senders, all newsletters went to the first
   one's feed. A failed poll is now recorded on the sender's feed and does not stop the other senders.
 
-Known issue: the newsletter import still brings in nothing. It calls `/api/v1/messages`, which email-mcp does not have. Its
-`/api/inbox` cannot be used for this yet, because listing messages there marks them as read in the mailbox.
+- The newsletter import called `/api/v1/messages`, which email-mcp does not have. It now reads the inbox through
+  email-mcp's `/api/inbox` with the `EMAIL_MCP_URL`, `EMAIL_MCP_USER` and `EMAIL_MCP_PASSWORD` settings. The new setting
+  `NEWSLETTER_MAIL_SERVICE` (default `gmail`) names the mail service; `GMAIL_MCP_URL` is no longer used. The import no
+  longer marks mail as read. It needs the email-mcp version that reads mail without marking it as read.
 
 The morning alert job still looks only at scores set by the sender, so this change sends no alerts for older items.
 

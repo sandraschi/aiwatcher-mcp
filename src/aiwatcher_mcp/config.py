@@ -250,7 +250,8 @@ class Settings(BaseSettings):
 
     # --- Gmail / IMAP for Alpha Signal ---
     gmail_enabled: bool = Field(default=False, alias="GMAIL_ENABLED")
-    gmail_mcp_url: str = Field(default="", alias="GMAIL_MCP_URL")
+    # Name of the mail service in email-mcp (EMAIL_MCP_URL) that receives the newsletters
+    newsletter_mail_service: str = Field(default="gmail", alias="NEWSLETTER_MAIL_SERVICE")
     # Filter label/sender for Alpha Signal emails
     alphasignal_sender: str = Field(default="newsletter@alphasignal.ai", alias="ALPHASIGNAL_SENDER")
 
