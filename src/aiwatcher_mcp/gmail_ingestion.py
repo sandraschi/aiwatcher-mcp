@@ -93,7 +93,7 @@ def _to_utc_iso(date: str) -> str | None:
     for parse in (datetime.fromisoformat, parsedate_to_datetime):
         try:
             return parse(date).astimezone(UTC).isoformat()
-        except ValueError:
+        except (ValueError, OverflowError, OSError):
             continue
     return None
 

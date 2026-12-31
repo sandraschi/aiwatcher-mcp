@@ -237,6 +237,13 @@ async def test_poll_imports_links_through_email_mcp(date):
     assert (await _email_feeds())[SENDER]["consecutive_failures"] == 0
 
 
+@pytest.mark.parametrize("date", ["", "Unknown", "Fri, 31 Dec 9999 23:59:59 -1200"])
+def test_unusable_mail_date_gives_no_date(date):
+    from aiwatcher_mcp.gmail_ingestion import _to_utc_iso
+
+    assert _to_utc_iso(date) is None
+
+
 async def test_same_newsletter_is_imported_once():
     from aiwatcher_mcp.gmail_ingestion import poll_gmail_alphasignal
 
